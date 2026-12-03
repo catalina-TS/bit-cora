@@ -1073,6 +1073,47 @@ body.en-categoria .topbar {
   transition: background-color 0.2s, border-color 0.2s;
 }
 .btn-cajon:hover { border-style: solid; background: color-mix(in srgb, var(--texto-cat, #000) 7%, transparent); }
+
+/* ---------- Temporadas (anime) ----------
+   En Detalles, una fila por temporada: nombre a la izquierda y sus
+   estrellas a la derecha. En el formulario, el nombre es escribible y hay
+   una "×" para quitarla. Ver renderTemporadasFormulario() en script.js. */
+.temporadas-lista { display: flex; flex-direction: column; gap: 6px; }
+.temporada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-cat, #ddd) 30%, transparent);
+}
+.temporada .estrellas-cont {
+  font-size: 17px;
+  flex-shrink: 0;
+  --gris-estrella: color-mix(in srgb, var(--texto-cat, #000) 18%, transparent);   /* que las vacías se vean sobre la pastilla */
+}
+.temporada-sin-nota { font-size: 13px; opacity: 0.55; }
+.es-formulario .temporada-form input.temporada-nombre { margin: 0; padding: 2px 8px; font-size: 15px; min-width: 0; }
+.temporada-quitar {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--texto-cat, var(--tinta));
+  opacity: 0.55;
+}
+.temporada-quitar:hover { opacity: 1; background: color-mix(in srgb, var(--texto-cat, #000) 10%, transparent); }
+#f-temporadas:not(:empty) + .btn-cajon { margin-top: 8px; }
+/* Bajo las estrellas grandes: "4,3 · promedio de 3 temporadas". */
+.af-promedio { display: block; margin: -8px 0 0; padding: 0 6px; font-size: 13px; opacity: 0.8; }
+#f-rating .af-promedio { margin-top: 4px; padding: 0; }
+/* En la tarjeta: "24 capítulos · 2 temporadas". */
+.card-capitulos { margin: 0 0 6px; font-size: 12.5px; opacity: 0.85; }
 .generos-cajon {
   position: absolute;
   z-index: 30;
@@ -1201,7 +1242,7 @@ body.en-categoria .topbar {
    Todo el "3D" sale de la paleta de la categoría (nada de grises): las
    hojas son tonos claros de su color y la sombra es un bloque PLANO (sin
    difuminar) de un tono más oscuro, como los afiches del resto de la página. */
-[data-categoria="libros"] {
+:is([data-categoria="libros"], [data-categoria="mangas"]) {
   --hoja-1: color-mix(in srgb, var(--color-cat) 14%, #fffaf3);        /* hoja de más afuera */
   --hoja-2: color-mix(in srgb, var(--color-cat) 32%, #fffaf3);        /* hoja de más adentro */
   --borde-hoja: color-mix(in srgb, var(--texto-cat) 20%, transparent); /* línea entre hojas */
@@ -1209,21 +1250,21 @@ body.en-categoria .topbar {
 }
 .portada-titulo { display: none; }   /* el título "impreso" solo se usa en libros */
 
-[data-categoria="libros"] .grid-cards {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .grid-cards {
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 38px 30px;
 }
 /* La tarjeta deja de ser una caja: el libro es el protagonista. */
-[data-categoria="libros"] .card,
-[data-categoria="libros"] .card:nth-child(even) {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card,
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(even) {
   background: none;
   box-shadow: none;
   overflow: visible;
 }
-[data-categoria="libros"] .card:hover { transform: none; box-shadow: none; }
-[data-categoria="libros"] .card-afiche { overflow: visible; padding: 0 20px 0 0; background: none; }
-[data-categoria="libros"] .card-afiche .portada,
-[data-categoria="libros"] .af-lado .ficha-portada {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:hover { transform: none; box-shadow: none; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card-afiche { overflow: visible; padding: 0 20px 0 0; background: none; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card-afiche .portada,
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .ficha-portada {
   aspect-ratio: 2 / 3;
   border-radius: 3px 10px 10px 3px;   /* lomo recto, tapa con esquinas */
   /* La imagen ES la tapa (llega hasta los bordes, como un libro de
@@ -1243,8 +1284,8 @@ body.en-categoria .topbar {
 /* El lomo y el pliegue de la tapa, dibujados ENCIMA de la imagen (así se
    ve el libro aunque la portada sea oscura o muy cargada): una franja
    sombreada a la izquierda con una línea de luz donde la tapa se dobla. */
-[data-categoria="libros"] .card-afiche .portada::before,
-[data-categoria="libros"] .af-lado .ficha-portada:not(.f-zona)::before {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card-afiche .portada::before,
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .ficha-portada:not(.f-zona)::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -1260,8 +1301,8 @@ body.en-categoria .topbar {
   pointer-events: none;
 }
 /* Brillo suave de tapa + un borde fino, también encima de la imagen. */
-[data-categoria="libros"] .card-afiche .portada::after,
-[data-categoria="libros"] .af-lado .ficha-portada:not(.f-zona)::after {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card-afiche .portada::after,
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .ficha-portada:not(.f-zona)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1271,7 +1312,7 @@ body.en-categoria .topbar {
   pointer-events: none;
 }
 /* Al pasar el mouse, el libro se levanta y la sombra se aleja. */
-[data-categoria="libros"] .card:hover .card-afiche .portada {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:hover .card-afiche .portada {
   transform: translate(-3px, -6px) rotate(-1deg);
   box-shadow:
     3px 3px 0 -1px var(--hoja-1),
@@ -1283,7 +1324,7 @@ body.en-categoria .topbar {
     21px 22px 0 0 var(--sombra-libro);
 }
 /* Sin foto: el título impreso en la tapa. */
-[data-categoria="libros"] .portada-titulo {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .portada-titulo {
   position: absolute;
   inset: 10% 10% auto 14%;
   display: block;
@@ -1292,13 +1333,13 @@ body.en-categoria .topbar {
   line-height: 1.15;
   color: var(--numero-cat);
 }
-[data-categoria="libros"] .af-lado .portada-titulo { font-size: 30px; }   /* en la ficha, la tapa es más grande */
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .portada-titulo { font-size: 30px; }   /* en la ficha, la tapa es más grande */
 /* Debajo del libro: solo título, autora y estrellas, en un cuadro
    redondeado (como la etiqueta de una biblioteca). Igual que en las otras
    categorías, los cuadros se intercalan: rosado y crema. Ocupan el ancho
    de la tapa (sin las hojas ni la sombra) y todos los de una fila quedan
    del mismo alto (.card es columna flex y .card-info tiene flex: 1). */
-[data-categoria="libros"] .card .card-info {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card .card-info {
   margin: 28px 20px 0 0;
   padding: 14px 16px 16px;
   border-radius: 16px;
@@ -1307,42 +1348,103 @@ body.en-categoria .topbar {
   color: var(--texto-cat);
   overflow: hidden;
 }
-[data-categoria="libros"] .card:nth-child(even) .card-info {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(even) .card-info {
   background: var(--superficie);
 }
 /* Las figuras: el mismo círculo tono sobre tono del resto de las tarjetas,
    pero más chico (el cuadro es chico) y siempre en el lado DERECHO (el
    texto va a la izquierda, así no lo tapa). Se turnan cada 6 libros:
    esquina de abajo, esquina de arriba, media luna en el costado o nada. */
-[data-categoria="libros"] .card { --t1: 0px; }
-[data-categoria="libros"] .card:nth-child(6n+1) { --x1: 100%; --y1: 100%; --t1: 120px; }
-[data-categoria="libros"] .card:nth-child(6n+2) { --x1: 100%; --y1: 0%;   --t1: 100px; }
-[data-categoria="libros"] .card:nth-child(6n+4) { --x1: 100%; --y1: 100%; --t1: 90px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card { --t1: 0px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(6n+1) { --x1: 100%; --y1: 100%; --t1: 120px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(6n+2) { --x1: 100%; --y1: 0%;   --t1: 100px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(6n+4) { --x1: 100%; --y1: 100%; --t1: 90px; }
 /* En los cuadros crema, el círculo un poco más marcado que en las otras
    categorías (al ser chico, con el tono suave casi no se veía). */
-[data-categoria="libros"] .card:nth-child(even) .card-info::before { background: color-mix(in srgb, var(--color-cat) 45%, var(--superficie)); }
-[data-categoria="libros"] .card:nth-child(6n+5) { --x1: 100%; --y1: 100%; --t1: 170px; }
-[data-categoria="libros"] .card:nth-child(6n)   { --x1: 100%; --y1: 0%;   --t1: 140px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(even) .card-info::before { background: color-mix(in srgb, var(--color-cat) 45%, var(--superficie)); }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(6n+5) { --x1: 100%; --y1: 100%; --t1: 170px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card:nth-child(6n)   { --x1: 100%; --y1: 0%;   --t1: 140px; }
 /* La fecha en que lo leí, al pie del cuadro. */
-[data-categoria="libros"] .card .card-fecha-vista {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card .card-fecha-vista {
   margin: 10px 0 0;
   font-size: 11.5px;
   opacity: 0.8;
 }
-[data-categoria="libros"] .card-titulo { font-size: 17px; margin-bottom: 2px; }
-[data-categoria="libros"] .card .card-autor { margin-bottom: 6px; }
-[data-categoria="libros"] .card .card-sinopsis { display: none; }
-[data-categoria="libros"] .card .estrellas { font-size: 13px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card-titulo { font-size: 17px; margin-bottom: 2px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card .card-autor { margin-bottom: 6px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card .card-sinopsis { display: none; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .card .estrellas { font-size: 13px; }
 
 /* Ficha y formulario de un libro: la portada también vertical, centrada en
    el bloque de color, con el mismo lomo, hojas y sombra. */
-[data-categoria="libros"] .af-lado .ficha-portada {
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .ficha-portada {
   width: 68%;
   align-self: center;
   margin: 10px 14px 10px 0;
   border-radius: 3px 12px 12px 3px;
 }
-[data-categoria="libros"] .af-lado .ficha-portada:not(.f-zona)::before { width: 22px; }
+:is([data-categoria="libros"], [data-categoria="mangas"]) .af-lado .ficha-portada:not(.f-zona)::before { width: 22px; }
+
+/* ---------- MANGAS: el mismo libro, pero en espejo ----------
+   Los mangas se leen de derecha a izquierda, así que el lomo va a la
+   DERECHA y las hojas y la sombra asoman por la IZQUIERDA. Todo lo demás
+   (proporción, colores, cuadro de abajo) sale de las reglas de libros de
+   arriba; aquí solo se da vuelta lo que tiene lado. El cuadro de abajo
+   también se espeja: texto a la derecha y círculos a la izquierda. */
+[data-categoria="mangas"] .card-afiche { padding: 0 0 0 20px; }
+[data-categoria="mangas"] .card-afiche .portada,
+[data-categoria="mangas"] .af-lado .ficha-portada {
+  border-radius: 10px 3px 3px 10px;
+  box-shadow:
+    -3px 3px 0 -1px var(--hoja-1),
+    -3px 3px 0 0 var(--borde-hoja),
+    -6px 6px 0 -1px var(--hoja-2),
+    -6px 6px 0 0 var(--borde-hoja),
+    -9px 9px 0 -1px var(--hoja-1),
+    -9px 9px 0 0 var(--borde-hoja),
+    -16px 16px 0 0 var(--sombra-libro);
+}
+[data-categoria="mangas"] .card:hover .card-afiche .portada {
+  transform: translate(3px, -6px) rotate(1deg);
+  box-shadow:
+    -3px 3px 0 -1px var(--hoja-1),
+    -3px 3px 0 0 var(--borde-hoja),
+    -6px 6px 0 -1px var(--hoja-2),
+    -6px 6px 0 0 var(--borde-hoja),
+    -9px 9px 0 -1px var(--hoja-1),
+    -9px 9px 0 0 var(--borde-hoja),
+    -21px 22px 0 0 var(--sombra-libro);
+}
+/* El lomo, a la derecha (el mismo degradado, al revés). */
+[data-categoria="mangas"] .card-afiche .portada::before,
+[data-categoria="mangas"] .af-lado .ficha-portada:not(.f-zona)::before {
+  inset: 0 0 0 auto;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(270deg,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(0, 0, 0, 0.15) 30%,
+    rgba(255, 255, 255, 0.35) 50%,
+    rgba(255, 255, 255, 0) 62%,
+    rgba(0, 0, 0, 0.18) 75%,
+    rgba(0, 0, 0, 0) 100%);
+}
+/* El brillo entra por la derecha y la línea de luz del canto va a la izquierda. */
+[data-categoria="mangas"] .card-afiche .portada::after,
+[data-categoria="mangas"] .af-lado .ficha-portada:not(.f-zona)::after {
+  background: linear-gradient(245deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 38%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.25);
+}
+[data-categoria="mangas"] .portada-titulo { inset: 10% 14% auto 10%; text-align: right; }
+/* El ícono para mover la foto, a la izquierda (a la derecha está el lomo). */
+[data-categoria="mangas"] .card-afiche .portada-mover { right: auto; left: 10px; }
+/* El cuadro de abajo, espejado. */
+[data-categoria="mangas"] .card .card-info { margin: 28px 0 0 20px; text-align: right; }
+[data-categoria="mangas"] .card:nth-child(n) { --x1: 0%; }
+/* En la ficha, la tapa deja el espacio para las hojas a la izquierda. */
+[data-categoria="mangas"] .af-lado .ficha-portada {
+  margin: 10px 0 10px 14px;
+  border-radius: 12px 3px 3px 12px;
+}
 
 /* ---------- CELULAR / PANTALLAS ANGOSTAS ---------- */
 @media (max-width: 860px) {

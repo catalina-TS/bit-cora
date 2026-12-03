@@ -99,6 +99,47 @@ const camposExtra = {
     { id: "primeraEdicion", icono: "calendario", etiqueta: "Fecha de publicación (1ª edición)" },
     { id: "edicionLeida", icono: "calendario", etiqueta: "Fecha de la edición que leí" },
     { id: "formato", icono: "etiqueta", etiqueta: "Formato", tipo: "select", opciones: ["Físico", "Digital"] }
+  ],
+  juegos: [
+    { id: "director", etiqueta: "Director/a" },
+    { id: "estudio", etiqueta: "Estudio" },
+    { id: "anio", etiqueta: "Fecha de publicación" },
+    { id: "pais", etiqueta: "País" },
+    { id: "horas", etiqueta: "Horas jugadas" },
+    { id: "plataforma", etiqueta: "Plataforma" }
+  ],
+  // En los <select>, la opción "" deja el campo en blanco (se ve "—").
+  mangas: [
+    { id: "autor", etiqueta: "Autor/a" },
+    { id: "editorial", etiqueta: "Editorial" },
+    { id: "tomos", etiqueta: "Tomos" },
+    { id: "capitulos", etiqueta: "Capítulos" },
+    { id: "publicacion", etiqueta: "Fecha de publicación" },
+    { id: "demografia", etiqueta: "Demografía", tipo: "select", opciones: ["", "Shōnen", "Shōjo", "Seinen", "Josei", "Kodomo"] },
+    { id: "estado", etiqueta: "Estado", tipo: "select", opciones: ["", "En publicación", "Finalizado"] },
+    { id: "formato", etiqueta: "Formato", tipo: "select", opciones: ["Físico", "Digital"] }
+  ],
+  // "temporadas" es especial (tipo: "temporadas"): no es un texto, es una
+  // LISTA de temporadas, cada una con su nombre y su nota, guardada en
+  // detalles.temporadas como [{ nombre: "Temporada 1", nota: 4.5 }, ...].
+  // Las estrellas de la entrada son el PROMEDIO de esas notas (ver
+  // promedioTemporadas). Se dibuja aparte en la ficha y el formulario.
+  // Series: como anime (temporadas con nota y promedio), pero con los datos
+  // de una serie "normal": quién la creó, dónde se emite y de qué país es.
+  series: [
+    { id: "creador", etiqueta: "Creador/a" },
+    { id: "plataforma", etiqueta: "Plataforma / canal" },
+    { id: "pais", etiqueta: "País" },
+    { id: "emision", etiqueta: "Fecha de emisión" },
+    { id: "capitulos", etiqueta: "Capítulos" },
+    { id: "temporadas", etiqueta: "Temporadas", tipo: "temporadas" }
+  ],
+  anime: [
+    { id: "autor", etiqueta: "Autor/a" },
+    { id: "estudio", etiqueta: "Estudio" },
+    { id: "emision", etiqueta: "Fecha de emisión" },
+    { id: "capitulos", etiqueta: "Capítulos" },
+    { id: "temporadas", etiqueta: "Temporadas", tipo: "temporadas" }
   ]
 };
 // Devuelve los campos extra de una categoría, o los de "peliculas" si
@@ -113,12 +154,37 @@ function camposExtraDe(categoria) {
 // aparece (ni en la ficha ni en el formulario).
 const etiquetaFechaVista = {
   peliculas: "Fecha en que la vi",
-  libros: "Fecha en que lo leí"
+  libros: "Fecha en que lo leí",
+  mangas: "Fecha en que lo leí",
+  juegos: "Fecha en que lo jugué",
+  series: "Fecha en que la vi",
+  anime: "Fecha en que lo vi"
 };
 // Devuelve la etiqueta de esta categoría, o "Fecha en que la vi" si todavía
 // no la personalicé (series, juegos, mangas, anime, por ahora).
 function etiquetaFechaVistaDe(categoria) {
   return etiquetaFechaVista.hasOwnProperty(categoria) ? etiquetaFechaVista[categoria] : "Fecha en que la vi";
+}
+
+// ¿Esta categoría lleva lista de temporadas con nota? (hoy: anime)
+function usaTemporadas(categoria) {
+  return camposExtraDe(categoria).some(function (c) { return c.tipo === "temporadas"; });
+}
+// Promedio de las notas de las temporadas (solo las que tienen nota).
+// Devuelve { exacto: 4.33, estrellas: 4.5, cuantas: 3 }, o null si
+// ninguna temporada tiene nota todavía. "estrellas" va redondeado a media
+// estrella, que es lo que se puede dibujar.
+function promedioTemporadas(lista) {
+  const notas = (lista || []).map(function (t) { return Number(t.nota) || 0; })
+    .filter(function (n) { return n > 0; });
+  if (notas.length === 0) return null;
+  const exacto = notas.reduce(function (a, b) { return a + b; }, 0) / notas.length;
+  return { exacto: exacto, estrellas: Math.round(exacto * 2) / 2, cuantas: notas.length };
+}
+// "24" -> "24 capítulos"; si escribí otra cosa ("24 + 2 OVA"), queda tal cual.
+function textoCapitulos(valor) {
+  if (!valor) return "";
+  return /^\d+$/.test(valor) ? valor + (valor === "1" ? " capítulo" : " capítulos") : valor;
 }
 
 // ===== GUARDADO: YA NO ES localStorage =====
@@ -174,6 +240,7 @@ let fichaActual = null;      // índice (en entradasActuales) de la película ab
 let portadaSubida = "";      // imagen subida desde el computador (mientras el formulario está abierto)
 let indiceEditando = null;   // índice de la ficha que se está editando (null = ficha nueva)
 let estrellasFormulario = 0; // calificación elegida en el formulario, con clic directo
+let temporadasFormulario = []; // temporadas (nombre + nota) que se están editando en el formulario (anime)
 let generosSeleccionados = []; // nombres de las etiquetas elegidas en el formulario actual
 let indiceArrastrado = null; // índice de la tarjeta que se está arrastrando en la grilla
 let entradasActuales = [];   // lo que trajo el backend de la categoría abierta ahora mismo
@@ -547,6 +614,21 @@ async function mostrarGaleria() {
       const autor = valorSubtitulo ? '<p class="card-autor">' + valorSubtitulo + '</p>' : '';
       const sinopsis = p.sinopsis ? '<p class="card-sinopsis">' + p.sinopsis + '</p>' : '';
       const fechaVista = (p.fechaVista && etiquetaFV) ? '<p class="card-fecha-vista">' + etiquetaFV + ': ' + p.fechaVista + '</p>' : '';
+      // Capítulos y temporadas (si la categoría los tiene y están anotados):
+      // "24 capítulos · 2 temporadas".
+      const nTemporadas = (p.detalles.temporadas || []).length;
+      const tomos = p.detalles.tomos;
+      const partesCap = [
+        tomos ? (/^\d+$/.test(tomos) ? tomos + (tomos === "1" ? " tomo" : " tomos") : tomos) : "",
+        textoCapitulos(p.detalles.capitulos)
+      ];
+      if (nTemporadas) partesCap.push(nTemporadas + (nTemporadas === 1 ? " temporada" : " temporadas"));
+      // Juegos: "42 horas · Switch".
+      const horas = p.detalles.horas;
+      if (horas) partesCap.push(/^\d+([.,]\d+)?$/.test(horas) ? horas + (horas === "1" ? " hora" : " horas") : horas);
+      if (p.detalles.plataforma) partesCap.push(p.detalles.plataforma);
+      const capitulos = partesCap.filter(Boolean).length
+        ? '<p class="card-capitulos">' + partesCap.filter(Boolean).join(" · ") + '</p>' : '';
       // La portada es "draggable=false" para que arrastrar el ícono (para
       // reposicionar la foto) no dispare el arrastre nativo que reordena la
       // tarjeta entera (ver "ARRASTRAR Y SOLTAR TARJETAS" más abajo).
@@ -564,7 +646,7 @@ async function mostrarGaleria() {
         +   iconoMoverPortadaHTML(p)
         + '</div></div>'
         + '<div class="card-info"><p class="card-titulo">' + p.titulo + '</p>'
-        + autor + sinopsis
+        + autor + capitulos + sinopsis
         + '<div class="estrellas">' + estrellasHTML(p.estrellas) + '</div>'
         + fechaVista
         + '</div></div>';
@@ -760,8 +842,27 @@ function mostrarFicha(i) {
   // Una fila por cada campo extra de esta categoría (Director/a, Estudio...
   // para películas; Autora/o, Editorial... para libros) - "—" si está vacío.
   const filasDetalles = camposExtraDe(categoriaActual).map(function (campo) {
+    // Temporadas: una lista, cada una con su nombre y sus estrellas.
+    if (campo.tipo === "temporadas") {
+      const lista = p.detalles.temporadas || [];
+      const valor = lista.length
+        ? '<div class="temporadas-lista">' + lista.map(function (t) {
+            return '<div class="temporada"><span class="temporada-nombre">' + escaparAtributo(t.nombre) + '</span>'
+              + (Number(t.nota) > 0 ? estrellasHTML(Number(t.nota)) : '<span class="temporada-sin-nota">sin nota</span>')
+              + '</div>';
+          }).join("") + '</div>'
+        : "—";
+      return filaDato(campo.etiqueta, valor);
+    }
     return filaDato(campo.etiqueta, p.detalles[campo.id] || "—");
   }).join("");
+  // Si las estrellas son el promedio de las temporadas, lo digo abajo de
+  // ellas, con el número exacto (ej: "4,3 · promedio de 3 temporadas").
+  const prom = usaTemporadas(categoriaActual) ? promedioTemporadas(p.detalles.temporadas) : null;
+  const notaPromedio = prom
+    ? '<p class="af-promedio">' + prom.exacto.toFixed(1).replace(".", ",") + ' · promedio de '
+      + (prom.cuantas === 1 ? 'la temporada' : prom.cuantas + ' temporadas') + '</p>'
+    : '';
   // "Fecha en que la vi/leí", con la etiqueta que le toque a esta categoría
   // (o nada, si esa categoría no la usa o no la anoté).
   const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
@@ -780,7 +881,8 @@ function mostrarFicha(i) {
     +   '<aside class="af-lado">'
     +     '<div class="ficha-portada" ' + fondo + '>' + (p.portada ? '' : '<span class="portada-titulo">' + p.titulo + '</span>') + iconoMoverPortadaHTML(p) + '</div>'
     // Estrellas de SOLO LECTURA acá: la calificación se cambia en "Editar".
-    +     '<div class="af-estrellas">' + estrellasHTML(p.estrellas) + '</div>'
+    +     '<div class="af-estrellas">' + estrellasHTML(prom ? prom.estrellas : p.estrellas) + '</div>'
+    +     notaPromedio
     +     (generos.length ? '<div class="af-generos">' + etiquetasHTML(generos) + '</div>' : '')
     +     fechaVista
     +   '</aside>'
@@ -812,6 +914,10 @@ function mostrarFormulario(indice) {
   portadaSubida = editando ? (editando.portada || "") : "";
   estrellasFormulario = editando ? (editando.estrellas || 0) : 0;
   generosSeleccionados = editando ? (editando.generos || []).slice() : [];
+  // Copia de las temporadas (para no tocar la entrada real hasta "Guardar").
+  temporadasFormulario = (editando && editando.detalles.temporadas || []).map(function (t) {
+    return { nombre: t.nombre || "", nota: Number(t.nota) || 0 };
+  });
 
   const val = function (campo) { return editando ? escaparAtributo(editando[campo]) : ""; };
   const texto = function (campo) { return editando ? (editando[campo] || "") : ""; };
@@ -822,10 +928,16 @@ function mostrarFormulario(indice) {
   // "select" (como Formato: Físico/Digital), un <select>; si no, un <input>.
   const filasDetalles = camposExtraDe(categoriaActual).map(function (campo) {
     let campoHtml;
-    if (campo.tipo === "select") {
+    if (campo.tipo === "temporadas") {
+      // La lista la dibuja renderTemporadasFormulario() (se redibuja al
+      // agregar o quitar una temporada).
+      return filaDato(campo.etiqueta,
+        '<div class="temporadas-lista" id="f-temporadas"></div>'
+        + '<button type="button" class="btn-cajon" id="f-temporada-agregar">+ temporada</button>');
+    } else if (campo.tipo === "select") {
       const opcionesHtml = campo.opciones.map(function (op) {
         const marcado = editando && editando.detalles[campo.id] === op ? " selected" : "";
-        return '<option value="' + op + '"' + marcado + '>' + op + '</option>';
+        return '<option value="' + op + '"' + marcado + '>' + (op || "—") + '</option>';
       }).join("");
       campoHtml = '<select id="f-' + campo.id + '">' + opcionesHtml + '</select>';
     } else {
@@ -902,6 +1014,13 @@ function mostrarFormulario(indice) {
   establecerGaleria(html);
 
   renderEtiquetasFormulario();
+  if (usaTemporadas(categoriaActual)) {
+    renderTemporadasFormulario();
+    document.getElementById("f-temporada-agregar").addEventListener("click", function () {
+      temporadasFormulario.push({ nombre: "Temporada " + (temporadasFormulario.length + 1), nota: 0 });
+      renderTemporadasFormulario();
+    });
+  }
 
   document.getElementById("f-archivo").addEventListener("change", leerArchivo);
   document.getElementById("f-guardar").addEventListener("click", guardarPelicula);
@@ -974,6 +1093,47 @@ function mostrarFormulario(indice) {
     zona.classList.remove("arrastrando-encima");
     cargarImagenPortada(e.dataTransfer.files[0]);
   });
+}
+
+// ===== TEMPORADAS EN EL FORMULARIO (anime) =====
+// Dibuja una fila por temporada: su nombre (escribible), sus estrellas
+// (clic para ponerle nota, ver el detector de clics de la galería) y una
+// "×" para quitarla. Después actualiza las estrellas generales.
+function renderTemporadasFormulario() {
+  const cont = document.getElementById("f-temporadas");
+  cont.innerHTML = temporadasFormulario.map(function (t, i) {
+    return '<div class="temporada temporada-form">'
+      + '<input type="text" class="temporada-nombre" data-i="' + i + '" autocomplete="off" placeholder="Temporada ' + (i + 1) + '" value="' + escaparAtributo(t.nombre) + '">'
+      + '<span class="t-rating" data-i="' + i + '">' + estrellasEditablesHTML(t.nota) + '</span>'
+      + '<button type="button" class="temporada-quitar" data-i="' + i + '" title="Quitar temporada" aria-label="Quitar temporada">×</button>'
+      + '</div>';
+  }).join("");
+  cont.querySelectorAll(".temporada-nombre").forEach(function (input) {
+    input.addEventListener("input", function () {
+      temporadasFormulario[Number(input.dataset.i)].nombre = input.value;
+    });
+  });
+  cont.querySelectorAll(".temporada-quitar").forEach(function (boton) {
+    boton.addEventListener("click", function () {
+      temporadasFormulario.splice(Number(boton.dataset.i), 1);
+      renderTemporadasFormulario();
+    });
+  });
+  actualizarEstrellasPromedio();
+}
+// Si alguna temporada tiene nota, las estrellas generales pasan a ser el
+// promedio (de solo lectura, con un aviso abajo); si ninguna tiene nota,
+// vuelven a ser las de siempre, para elegir a mano.
+function actualizarEstrellasPromedio() {
+  const cont = document.getElementById("f-rating");
+  const prom = promedioTemporadas(temporadasFormulario);
+  if (prom) {
+    estrellasFormulario = prom.estrellas;
+    cont.innerHTML = estrellasHTML(prom.estrellas)
+      + '<span class="af-promedio">' + prom.exacto.toFixed(1).replace(".", ",") + ' · promedio de las temporadas</span>';
+  } else {
+    cont.innerHTML = estrellasEditablesHTML(estrellasFormulario);
+  }
 }
 
 // Ajusta el alto de un <textarea> a su contenido: primero lo achica a
@@ -1112,9 +1272,20 @@ async function guardarPelicula() {
   // un bloque de código distinto para cada una.
   const detallesForm = {};
   camposExtraDe(categoriaActual).forEach(function (campo) {
+    if (campo.tipo === "temporadas") {
+      // Las temporadas se guardan como lista; a las que quedaron sin
+      // nombre les pongo "Temporada N".
+      detallesForm.temporadas = temporadasFormulario.map(function (t, i) {
+        return { nombre: t.nombre.trim() || ("Temporada " + (i + 1)), nota: t.nota };
+      });
+      return;
+    }
     const el = document.getElementById("f-" + campo.id);
     detallesForm[campo.id] = el ? el.value.trim() : "";
   });
+  // Si hay temporadas con nota, las estrellas de la entrada son su promedio.
+  const prom = usaTemporadas(categoriaActual) ? promedioTemporadas(detallesForm.temporadas) : null;
+  if (prom) estrellasFormulario = prom.estrellas;
   // El campo "f-fechaVista" a veces ni siquiera existe en el HTML (si esta
   // categoría tiene "null" en etiquetaFechaVista) - por eso el chequeo
   // antes de leer su .value.
@@ -1200,6 +1371,15 @@ galeria.addEventListener("click", async function (e) {
       // (eso pasa recién al apretar "Guardar").
       estrellasFormulario = parseFloat(media.dataset.val);
       contenedorForm.innerHTML = estrellasEditablesHTML(estrellasFormulario);
+    }
+    // ¿Estrellas de una temporada? -> su nota, y se recalcula el promedio.
+    const contenedorTemp = media.closest(".t-rating");
+    if (contenedorTemp) {
+      const t = temporadasFormulario[Number(contenedorTemp.dataset.i)];
+      const valor = parseFloat(media.dataset.val);
+      t.nota = (t.nota === valor) ? 0 : valor;   // clic en la misma nota = la borra
+      contenedorTemp.innerHTML = estrellasEditablesHTML(t.nota);
+      actualizarEstrellasPromedio();
     }
     return;
   }
