@@ -1074,6 +1074,55 @@ body.en-categoria .topbar {
 }
 .btn-cajon:hover { border-style: solid; background: color-mix(in srgb, var(--texto-cat, #000) 7%, transparent); }
 
+/* ---------- Citas (libros) ----------
+   Bloque a todo el ancho entre Sinopsis y Comentario. Cada cita lleva
+   unas comillas grandes dentro de un círculo del color de la categoría (la
+   misma figura de las tarjetas), el texto en serif itálica y la página
+   abajo. En el formulario, lo mismo pero escribible. Ver citasFichaHTML()
+   y renderCitasFormulario() en script.js. */
+.citas-lista { display: flex; flex-direction: column; }
+.cita {
+  position: relative;
+  margin: 0;
+  padding: 16px 0 16px 64px;
+  border-top: 1px solid color-mix(in srgb, var(--texto-cat, #000) 12%, transparent);
+}
+.cita:first-child { border-top: none; padding-top: 4px; }
+.cita-comillas {
+  position: absolute;
+  left: 0;
+  top: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 14px;            /* las comillas tipográficas quedan altas: las bajo al centro */
+  background: var(--circulo-cat, var(--lila));
+  color: var(--numero-cat, var(--tinta));
+  font-family: var(--serif);
+  font-size: 44px;
+  line-height: 1;
+}
+.cita:first-child .cita-comillas { top: 4px; }
+.cita blockquote,
+.es-formulario .cita-texto {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--texto-cat, var(--tinta));
+}
+.cita figcaption { margin-top: 6px; font-size: 13px; opacity: 0.7; }
+/* Formulario */
+.es-formulario .cita-texto { width: calc(100% + 16px); resize: none; overflow: hidden; }
+.cita-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 13px; }
+.cita-pie label { display: flex; align-items: center; gap: 4px; opacity: 0.8; }
+.es-formulario .cita-pie input.cita-pagina { width: 70px; margin: 0; padding: 2px 6px; font-size: 13px; }
+#f-citas:not(:empty) + .btn-cajon { margin-top: 10px; }
+
 /* ---------- Temporadas (anime) ----------
    En Detalles, una fila por temporada: nombre a la izquierda y sus
    estrellas a la derecha. En el formulario, el nombre es escribible y hay

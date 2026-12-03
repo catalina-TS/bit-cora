@@ -77,7 +77,7 @@ const paletaEtiquetas = ["#f7cdb8", "#e8b4cb", "#c8daf2", "#afc29e", "#f9dc8a", 
 
 // ===== CAMPOS "EXTRA" POR CATEGORÍA =====
 // Cada categoría puede pedir campos distintos (a un libro no le pido
-// "Director/a"). Todos estos campos viven dentro de la columna JSONB
+// "Directora/o"). Todos estos campos viven dentro de la columna JSONB
 // "detalles" en Postgres (Fase 6) - por eso puedo inventar categorías
 // nuevas o cambiarles los campos sin tener que tocar la base de datos.
 // Cada campo: "id" (la clave dentro de detalles), "etiqueta" (lo que se
@@ -86,7 +86,7 @@ const paletaEtiquetas = ["#f7cdb8", "#e8b4cb", "#c8daf2", "#afc29e", "#f9dc8a", 
 // "tipo": "select" + "opciones" para un desplegable en vez de texto libre.
 const camposExtra = {
   peliculas: [
-    { id: "director", icono: "persona", etiqueta: "Director/a" },
+    { id: "director", icono: "persona", etiqueta: "Directora/o" },
     { id: "estudio", icono: "edificio", etiqueta: "Estudio" },
     { id: "anio", icono: "calendario", etiqueta: "Fecha de publicación" },
     { id: "pais", icono: "bandera", etiqueta: "País" }
@@ -101,7 +101,7 @@ const camposExtra = {
     { id: "formato", icono: "etiqueta", etiqueta: "Formato", tipo: "select", opciones: ["Físico", "Digital"] }
   ],
   juegos: [
-    { id: "director", etiqueta: "Director/a" },
+    { id: "director", etiqueta: "Directora/o" },
     { id: "estudio", etiqueta: "Estudio" },
     { id: "anio", etiqueta: "Fecha de publicación" },
     { id: "pais", etiqueta: "País" },
@@ -110,7 +110,7 @@ const camposExtra = {
   ],
   // En los <select>, la opción "" deja el campo en blanco (se ve "—").
   mangas: [
-    { id: "autor", etiqueta: "Autor/a" },
+    { id: "autor", etiqueta: "Autora/o" },
     { id: "editorial", etiqueta: "Editorial" },
     { id: "tomos", etiqueta: "Tomos" },
     { id: "capitulos", etiqueta: "Capítulos" },
@@ -125,9 +125,9 @@ const camposExtra = {
   // Las estrellas de la entrada son el PROMEDIO de esas notas (ver
   // promedioTemporadas). Se dibuja aparte en la ficha y el formulario.
   // Series: como anime (temporadas con nota y promedio), pero con los datos
-  // de una serie "normal": quién la creó, dónde se emite y de qué país es.
+  // de una serie "normal": quién la dirigió, dónde se emite y de qué país es.
   series: [
-    { id: "creador", etiqueta: "Creador/a" },
+    { id: "creador", etiqueta: "Directora/o" },   // la clave sigue siendo "creador" (así se llamaba antes)
     { id: "plataforma", etiqueta: "Plataforma / canal" },
     { id: "pais", etiqueta: "País" },
     { id: "emision", etiqueta: "Fecha de emisión" },
@@ -135,7 +135,7 @@ const camposExtra = {
     { id: "temporadas", etiqueta: "Temporadas", tipo: "temporadas" }
   ],
   anime: [
-    { id: "autor", etiqueta: "Autor/a" },
+    { id: "autor", etiqueta: "Autora/o" },
     { id: "estudio", etiqueta: "Estudio" },
     { id: "emision", etiqueta: "Fecha de emisión" },
     { id: "capitulos", etiqueta: "Capítulos" },
@@ -167,6 +167,17 @@ function etiquetaFechaVistaDe(categoria) {
 }
 
 // ¿Esta categoría lleva lista de temporadas con nota? (hoy: anime)
+// ¿Esta categoría lleva un bloque de citas? (frases del libro que quiero
+// guardar). Se guardan en detalles.citas como [{ texto, pagina }, ...].
+// Para sumar otra categoría, basta con agregarla a esta lista.
+const categoriasConCitas = ["libros"];
+function usaCitas(categoria) {
+  return categoriasConCitas.indexOf(categoria) !== -1;
+}
+// Para meter texto escrito por mí dentro del HTML sin que un "<" lo rompa.
+function escaparHTML(s) {
+  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 function usaTemporadas(categoria) {
   return camposExtraDe(categoria).some(function (c) { return c.tipo === "temporadas"; });
 }
@@ -240,6 +251,7 @@ let fichaActual = null;      // índice (en entradasActuales) de la película ab
 let portadaSubida = "";      // imagen subida desde el computador (mientras el formulario está abierto)
 let indiceEditando = null;   // índice de la ficha que se está editando (null = ficha nueva)
 let estrellasFormulario = 0; // calificación elegida en el formulario, con clic directo
+let citasFormulario = [];      // citas (texto + página) que se están editando en el formulario (libros)
 let temporadasFormulario = []; // temporadas (nombre + nota) que se están editando en el formulario (anime)
 let generosSeleccionados = []; // nombres de las etiquetas elegidas en el formulario actual
 let indiceArrastrado = null; // índice de la tarjeta que se está arrastrando en la grilla
@@ -839,7 +851,7 @@ function mostrarFicha(i) {
   // Misma foto y encuadre que la tarjeta de la grilla; se ajusta con el
   // mismo botón/modo "mover" (ver activarModoMoverPortada).
   const fondo = estiloPortada(p);
-  // Una fila por cada campo extra de esta categoría (Director/a, Estudio...
+  // Una fila por cada campo extra de esta categoría (Directora/o, Estudio...
   // para películas; Autora/o, Editorial... para libros) - "—" si está vacío.
   const filasDetalles = camposExtraDe(categoriaActual).map(function (campo) {
     // Temporadas: una lista, cada una con su nombre y sus estrellas.
@@ -893,12 +905,30 @@ function mostrarFicha(i) {
     +   '</section>'
     // Sinopsis y Comentario van fuera de la columna: a todo el ancho, abajo.
     +   bloqueAfiche("Sinopsis", '<p class="af-texto">' + (p.sinopsis || "—") + '</p>', "af-ancho")
+    +   citasFichaHTML(p)
     +   bloqueAfiche("Comentario", '<p class="af-texto af-cita">' + (p.comentario || "Todavía no escribo nada.") + '</p>', "af-ancho af-opinion")
     + '</div>';
   establecerGaleria(html);
 
   const elPortada = document.querySelector(".ficha-portada");
   if (elPortada) activarModoMoverPortada(elPortada, p);
+}
+
+// Bloque "Citas" de la ficha: cada cita con unas comillas grandes dentro de
+// un círculo (la figura de la página) y la página abajo, si la anoté. Si
+// la categoría no usa citas o no hay ninguna, no se dibuja nada.
+function citasFichaHTML(p) {
+  const citas = usaCitas(categoriaActual) ? (p.detalles.citas || []) : [];
+  if (citas.length === 0) return "";
+  return bloqueAfiche(citas.length === 1 ? "Cita" : "Citas",
+    '<div class="citas-lista">' + citas.map(function (c) {
+      return '<figure class="cita">'
+        + '<span class="cita-comillas" aria-hidden="true">“</span>'
+        + '<blockquote>' + escaparHTML(c.texto).replace(/\n/g, "<br>") + '</blockquote>'
+        + (c.pagina ? '<figcaption>pág. ' + escaparHTML(c.pagina) + '</figcaption>' : '')
+        + '</figure>';
+    }).join("") + '</div>',
+    "af-ancho af-citas");
 }
 
 // ===== FORMULARIO PARA AGREGAR O EDITAR =====
@@ -915,6 +945,9 @@ function mostrarFormulario(indice) {
   estrellasFormulario = editando ? (editando.estrellas || 0) : 0;
   generosSeleccionados = editando ? (editando.generos || []).slice() : [];
   // Copia de las temporadas (para no tocar la entrada real hasta "Guardar").
+  citasFormulario = (editando && editando.detalles.citas || []).map(function (c) {
+    return { texto: c.texto || "", pagina: c.pagina || "" };
+  });
   temporadasFormulario = (editando && editando.detalles.temporadas || []).map(function (t) {
     return { nombre: t.nombre || "", nota: Number(t.nota) || 0 };
   });
@@ -1002,6 +1035,12 @@ function mostrarFormulario(indice) {
     +   '</section>'
     // Sinopsis, Comentario y los botones van a todo el ancho, abajo.
     +   bloqueAfiche("Sinopsis", '<textarea id="f-sinopsis" class="af-texto" rows="4" autocomplete="off" placeholder="¿De qué se trata?">' + texto("sinopsis") + '</textarea>', "af-ancho")
+    +   (usaCitas(categoriaActual)
+          ? bloqueAfiche("Citas",
+              '<div class="citas-lista" id="f-citas"></div>'
+              + '<button type="button" class="btn-cajon" id="f-cita-agregar">+ cita</button>',
+              "af-ancho af-citas")
+          : '')
     +   bloqueAfiche("Comentario", '<textarea id="f-comentario" class="af-texto af-cita" rows="4" autocomplete="off" placeholder="¿Qué te pareció?">' + texto("comentario") + '</textarea>', "af-ancho af-opinion")
     +   '<div class="af-ancho">'
     +     '<p id="f-error" class="f-error"></p>'
@@ -1014,6 +1053,16 @@ function mostrarFormulario(indice) {
   establecerGaleria(html);
 
   renderEtiquetasFormulario();
+  if (usaCitas(categoriaActual)) {
+    renderCitasFormulario();
+    document.getElementById("f-cita-agregar").addEventListener("click", function () {
+      citasFormulario.push({ texto: "", pagina: "" });
+      renderCitasFormulario();
+      // El cursor queda listo en la cita nueva.
+      const areas = document.querySelectorAll("#f-citas textarea");
+      areas[areas.length - 1].focus();
+    });
+  }
   if (usaTemporadas(categoriaActual)) {
     renderTemporadasFormulario();
     document.getElementById("f-temporada-agregar").addEventListener("click", function () {
@@ -1092,6 +1141,42 @@ function mostrarFormulario(indice) {
     e.preventDefault();               // que el navegador no abra la imagen en otra pestaña
     zona.classList.remove("arrastrando-encima");
     cargarImagenPortada(e.dataTransfer.files[0]);
+  });
+}
+
+// ===== CITAS EN EL FORMULARIO (libros) =====
+// Una fila por cita: el texto (crece solo al escribir), la página
+// (opcional) y una "×" para quitarla. Lo escrito se va guardando en
+// citasFormulario; recién se manda al backend al apretar "Guardar".
+function renderCitasFormulario() {
+  const cont = document.getElementById("f-citas");
+  cont.innerHTML = citasFormulario.map(function (c, i) {
+    return '<div class="cita cita-form">'
+      + '<span class="cita-comillas" aria-hidden="true">“</span>'
+      + '<textarea class="cita-texto" data-i="' + i + '" rows="1" autocomplete="off" placeholder="Escribe la cita...">' + escaparHTML(c.texto) + '</textarea>'
+      + '<div class="cita-pie">'
+      +   '<label>pág. <input type="text" class="cita-pagina" data-i="' + i + '" autocomplete="off" placeholder="—" value="' + escaparAtributo(c.pagina) + '"></label>'
+      +   '<button type="button" class="temporada-quitar" data-i="' + i + '" title="Quitar cita" aria-label="Quitar cita">×</button>'
+      + '</div>'
+      + '</div>';
+  }).join("");
+  cont.querySelectorAll(".cita-texto").forEach(function (area) {
+    ajustarAlto(area);
+    area.addEventListener("input", function () {
+      citasFormulario[Number(area.dataset.i)].texto = area.value;
+      ajustarAlto(area);
+    });
+  });
+  cont.querySelectorAll(".cita-pagina").forEach(function (input) {
+    input.addEventListener("input", function () {
+      citasFormulario[Number(input.dataset.i)].pagina = input.value;
+    });
+  });
+  cont.querySelectorAll(".temporada-quitar").forEach(function (boton) {
+    boton.addEventListener("click", function () {
+      citasFormulario.splice(Number(boton.dataset.i), 1);
+      renderCitasFormulario();
+    });
   });
 }
 
@@ -1284,6 +1369,12 @@ async function guardarPelicula() {
     detallesForm[campo.id] = el ? el.value.trim() : "";
   });
   // Si hay temporadas con nota, las estrellas de la entrada son su promedio.
+  // Citas: solo las que tienen texto (una fila vacía no se guarda).
+  if (usaCitas(categoriaActual)) {
+    detallesForm.citas = citasFormulario
+      .map(function (c) { return { texto: c.texto.trim(), pagina: c.pagina.trim() }; })
+      .filter(function (c) { return c.texto !== ""; });
+  }
   const prom = usaTemporadas(categoriaActual) ? promedioTemporadas(detallesForm.temporadas) : null;
   if (prom) estrellasFormulario = prom.estrellas;
   // El campo "f-fechaVista" a veces ni siquiera existe en el HTML (si esta
