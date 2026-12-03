@@ -3,38 +3,86 @@
 // (Render u otro hosting), esta es la ÚNICA línea que tengo que cambiar.
 const API_URL = "https://bit-cora-backend-hg16.onrender.com";
 
+// ===== MI USUARIO =====
+// Lo que se ve arriba a la derecha, en el saludo del inicio y en el login.
+// "nombre" es mi nombre de perfil (el del saludo) y "usuario" mi nombre de
+// usuario (se ve como @malahierba, y arma el correo del login).
+// "foto" es la ruta a mi foto de perfil: basta con dejar una imagen con ese
+// nombre en la misma carpeta que index.html. Si no existe (o no carga), se
+// muestra la inicial de mi nombre en un círculo de color en su lugar.
+const USUARIO = {
+  nombre: "catalina",   // en minúscula, así se ve en todos lados
+  usuario: "malahierba",
+  foto: "foto-perfil.jpg"
+};
+
+// Arma el círculo de la foto de perfil. La inicial va DEBAJO de la foto: si
+// la imagen no carga, onerror la saca y queda visible la inicial.
+function avatarHTML(clase) {
+  return '<span class="avatar ' + (clase || "") + '">'
+    + '<span class="avatar-iniciales">' + USUARIO.nombre.charAt(0) + '</span>'
+    + '<img src="' + USUARIO.foto + '" alt="' + USUARIO.nombre + '" onerror="this.remove()">'
+    + '</span>';
+}
+
+// Pinta mi usuario en la barra superior (foto + nombre + @usuario) y en la
+// tarjeta del login.
+function pintarUsuario() {
+  document.getElementById("usuario").innerHTML = avatarHTML()
+    + '<span class="usuario-textos">'
+    +   '<span class="usuario-nombre">' + USUARIO.nombre + '</span>'
+    +   '<span class="usuario-arroba">@' + USUARIO.usuario + '</span>'
+    + '</span>';
+  document.getElementById("login-avatar").innerHTML = avatarHTML("avatar-grande");
+  document.getElementById("login-titulo").textContent = "Hola de nuevo, " + USUARIO.nombre;
+}
+
 // ===== CATEGORÍAS =====
 // La lista maestra de secciones de mi bitácora. "id" es el valor técnico que
 // uso en las URLs del backend y como clave interna; "nombre" es lo que se ve
 // en pantalla. Si algún día agrego una categoría nueva, es acá donde la sumo.
-// "color" es el acento pastel de cada categoría en el sidebar cuando está
-// activa (mismos tonos que ya uso para las etiquetas de género, para que
-// todo se sienta parte de la misma paleta).
+// Cada categoría es una pareja "cuadrado + círculo" de mi paleta:
+//   "color"   -> el cuadrado (fondo de su afiche en el inicio, su pastilla
+//                en la barra superior y sus portadas sin foto)
+//   "circulo" -> el círculo que va encima
+//   "texto"   -> el color del nombre sobre el cuadrado
+//   "numero"  -> el color del número de entradas, dentro del círculo
+// "texto" y "numero" se eligieron para que siempre se lean bien: cuando el
+// círculo contrasta poco con el cuadrado, se usa un tono oscuro de la misma
+// familia en vez de repetir el color.
 const categorias = [
-  { id: "peliculas", nombre: "Películas", color: "#cfe8f3" },
-  { id: "juegos",    nombre: "Juegos",    color: "#ffe3c2" },
-  { id: "series",    nombre: "Series",    color: "#d6e0ff" },
-  { id: "libros",    nombre: "Libros",    color: "#ffd3ea" },
-  { id: "mangas",    nombre: "Mangas",    color: "#ded4ff" },
-  { id: "anime",     nombre: "Anime",     color: "#d8f0d3" }
+  { id: "peliculas", nombre: "Películas", color: "#d9694a", circulo: "#6b1b3b", texto: "#6b1b3b", numero: "#f7cdb8" },  // terracota + ciruela
+  { id: "series",    nombre: "Series",    color: "#cedd6a", circulo: "#255238", texto: "#255238", numero: "#cedd6a" },  // lima + verde bosque
+  { id: "libros",    nombre: "Libros",    color: "#e8b4cb", circulo: "#f9dc8a", texto: "#6b1b3b", numero: "#6b1b3b" },  // rosado + amarillo
+  { id: "juegos",    nombre: "Juegos",    color: "#8fa0ee", circulo: "#f5be7a", texto: "#1d2547", numero: "#1d2547" },  // pervinca + damasco
+  { id: "mangas",    nombre: "Mangas",    color: "#f7cdb8", circulo: "#f98a4f", texto: "#7a2e12", numero: "#4a1a08" },  // durazno + naranja
+  { id: "anime",     nombre: "Anime",     color: "#afc29e", circulo: "#b98a52", texto: "#1f3d2b", numero: "#1f2e22" }   // salvia + ocre
 ];
+// Las otras dos parejas de la paleta no son categorías: verde oscuro + lila
+// es el bloque del saludo (en style.css, .tile-saludo) y azul pizarra +
+// celeste son los botones principales (--pizarra y --celeste en style.css).
 
-// A partir de las categorías armamos los títulos "# películas", "# series"...
-// (un objeto {peliculas: "# películas", series: "# series", ...}).
+// Atajo id -> nombre visible ({peliculas: "Películas", series: "Series", ...}).
 const titulos = {};
-categorias.forEach(function (c) { titulos[c.id] = "# " + c.nombre.toLowerCase(); });
+categorias.forEach(function (c) { titulos[c.id] = c.nombre; });
+// Atajo id -> categoría completa (para leer su color, nombre, etc.).
+function categoriaPorId(id) {
+  return categorias.find(function (c) { return c.id === id; });
+}
 
-// Colores pastel para las etiquetas de género; se van asignando en orden
+// Colores suaves (tonos claros de mi paleta) para las etiquetas de género
+// nuevas; las que ya existen guardan su color en la base de datos. Se van asignando en orden
 // a cada etiqueta nueva que se crea (y se repiten en ciclo si hay muchas).
-const paletaEtiquetas = ["#cfe8f3", "#ffe3c2", "#d6e0ff", "#ffd3ea", "#ded4ff", "#d8f0d3", "#ffe9a8"];
+const paletaEtiquetas = ["#f7cdb8", "#e8b4cb", "#c8daf2", "#afc29e", "#f9dc8a", "#e2a3d8", "#cedd6a"];
 
 // ===== CAMPOS "EXTRA" POR CATEGORÍA =====
 // Cada categoría puede pedir campos distintos (a un libro no le pido
 // "Director/a"). Todos estos campos viven dentro de la columna JSONB
 // "detalles" en Postgres (Fase 6) - por eso puedo inventar categorías
 // nuevas o cambiarles los campos sin tener que tocar la base de datos.
-// Cada campo: "id" (la clave dentro de detalles), "icono" (de
-// iconosPropiedad), "etiqueta" (lo que se ve), y opcionalmente
+// Cada campo: "id" (la clave dentro de detalles), "etiqueta" (lo que se
+// ve), "icono" (ya no se dibuja: quedó de la versión anterior del
+// formulario, se puede borrar sin problema), y opcionalmente
 // "tipo": "select" + "opciones" para un desplegable en vez de texto libre.
 const camposExtra = {
   peliculas: [
@@ -108,32 +156,6 @@ function escaparAtributo(s) {
   return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
-// Íconos chicos para cada fila del formulario (estilo lista de propiedades).
-// Son SVG escritos a mano para no depender de ninguna librería de íconos externa.
-const iconosPropiedad = {
-  texto: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linecap="round"><line x1="3" y1="4" x2="15" y2="4"/><line x1="3" y1="9" x2="15" y2="9"/><line x1="3" y1="14" x2="10" y2="14"/></svg>',
-  persona: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="3"/><path d="M3 16c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg>',
-  edificio: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="3" width="10" height="14" rx="1"/><rect x="6.5" y="6" width="2" height="2"/><rect x="10" y="6" width="2" height="2"/><rect x="6.5" y="10" width="2" height="2"/><rect x="10" y="10" width="2" height="2"/></svg>',
-  calendario: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="11" rx="1.5"/><line x1="3" y1="7.5" x2="15" y2="7.5"/><line x1="6" y1="2.3" x2="6" y2="5"/><line x1="12" y1="2.3" x2="12" y2="5"/></svg>',
-  bandera: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="2" x2="4" y2="16"/><path d="M4 3 h9 l-2.3 3 L13 9 H4"/></svg>',
-  estrella: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"><path d="M9 2.3 11 6.7 15.7 7.4 12.3 10.7 13.1 15.4 9 13.1 4.9 15.4 5.7 10.7 2.3 7.4 7 6.7Z"/></svg>',
-  etiqueta: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3 h4 l4 4-6.5 6.5-4-4V3Z"/><circle cx="10.6" cy="6.4" r="0.9" fill="#141414" stroke="none"/></svg>',
-  parrafo: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linecap="round"><line x1="3" y1="4" x2="15" y2="4"/><line x1="3" y1="8" x2="15" y2="8"/><line x1="3" y1="12" x2="11" y2="12"/><line x1="3" y1="16" x2="13" y2="16"/></svg>',
-  comentario: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"><path d="M3 4 h12 v8 H8 l-3 3 v-3 H3 Z"/></svg>',
-  imagen: '<svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="3" width="12" height="12" rx="1.5"/><circle cx="7" cy="7" r="1.2" fill="#141414" stroke="none"/><path d="M4 13 l3.5-4 2.5 3 2-2.5 2.5 3.5" stroke-linecap="round"/></svg>'
-};
-
-// Arma una fila "ícono + etiqueta + valor" del formulario (una por cada
-// campo: Título, Director/a, Género, etc.). La uso una vez por cada input
-// para no repetir el mismo HTML de envoltorio catorce veces.
-function filaPropiedad(icono, etiqueta, valorHtml) {
-  return '<div class="propiedad">'
-    + '<span class="propiedad-icono">' + iconosPropiedad[icono] + '</span>'
-    + '<span class="propiedad-label">' + etiqueta + '</span>'
-    + '<div class="propiedad-valor">' + valorHtml + '</div>'
-    + '</div>';
-}
-
 // ===== ELEMENTOS DEL HTML Y ESTADO GLOBAL =====
 // Referencias a los elementos del HTML que voy a estar reescribiendo todo
 // el tiempo. Las guardo una sola vez acá para no llamar getElementById en
@@ -142,6 +164,7 @@ const galeria = document.getElementById("galeria");
 const tituloCategoria = document.getElementById("titulo-categoria");
 const contadorEntradas = document.getElementById("contador-entradas");
 const listaCategorias = document.getElementById("lista-categorias");
+const contenido = document.getElementById("contenido");
 
 // Variables de estado: van cambiando mientras uso la app, y varias funciones
 // las leen/escriben. No son datos que se guarden en ningún lado - son solo
@@ -157,17 +180,8 @@ let entradasActuales = [];   // lo que trajo el backend de la categoría abierta
                               // (se llena en recargarEntradasActuales(); YA NO es data[categoriaActual])
 let generosDisponibles = []; // lista de etiquetas de género que trajo el backend
                               // (se llena en cargarGeneros(); YA NO es data.generos)
-
-// ===== SIDEBAR: lista de categorías ("ARCHIVO") =====
-// Un ícono de línea por categoría (estilo Feather), 18x18, mismo trazo para todos.
-const iconosCategoria = {
-  peliculas: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>',
-  juegos: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="10" rx="5"/><line x1="7" y1="11" x2="7" y2="15"/><line x1="5" y1="13" x2="9" y2="13"/><circle cx="16" cy="11" r="0.8" fill="#141414" stroke="none"/><circle cx="18.5" cy="14" r="0.8" fill="#141414" stroke="none"/></svg>',
-  series: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>',
-  libros: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-  mangas: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
-  anime: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#141414" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>'
-};
+let posicionGaleria = null;  // altura (scroll) de la galería al abrir una ficha, para volver ahí
+                              // al salir (null = no hay que volver a ninguna altura)
 
 // Ícono de papelera para el botón "Eliminar" de la ficha (usa currentColor
 // para heredar el rojo definido en .btn-eliminar).
@@ -193,31 +207,34 @@ async function actualizarSidebar() {
   marcarCategoriaActiva();
 }
 
-// Dibuja la lista "ARCHIVO" del sidebar a partir de "categorias", y le
-// engancha un clic a cada una para abrirla. Se llama cada vez que cambian
-// los conteos (ver actualizarSidebar), no solo una vez al arrancar.
+// Dibuja las "pastillas" de la barra superior: primero "Inicio" y después
+// una por categoría (puntito de color + nombre + cantidad). Se llama cada
+// vez que cambian los conteos (ver actualizarSidebar), no solo al arrancar.
 function construirSidebar() {
-  listaCategorias.innerHTML = categorias.map(function (c) {
-    const cantidad = conteos.hasOwnProperty(c.id) ? conteos[c.id] : 0;
-    // --color-cat queda disponible para .cat-item.activa en el CSS (el
-    // acento pastel propio de esta categoría).
-    return '<li class="cat-item" data-cat="' + c.id + '" style="--color-cat:' + c.color + '">'
-      + '<span class="cat-icono">' + iconosCategoria[c.id] + '</span>'
-      + '<span class="cat-nombre">' + titulos[c.id] + '</span>'
-      + '<span class="cat-conteo">' + cantidad + '</span>'
-      + '</li>';
-  }).join("");
+  listaCategorias.innerHTML = '<li class="cat-item" data-cat="inicio">Inicio</li>'
+    + categorias.map(function (c) {
+      const cantidad = conteos.hasOwnProperty(c.id) ? conteos[c.id] : 0;
+      // --color-cat queda disponible para .cat-item.activa y .cat-punto en
+      // el CSS (el acento pastel propio de esta categoría).
+      return '<li class="cat-item" data-cat="' + c.id + '" style="--color-cat:' + c.color + ';--circulo-cat:' + c.circulo + ';--texto-cat:' + c.texto + '">'
+        + '<span class="cat-punto"></span>'
+        + '<span class="cat-nombre">' + titulos[c.id] + '</span>'
+        + '<span class="cat-conteo">' + cantidad + '</span>'
+        + '</li>';
+    }).join("");
 
   listaCategorias.querySelectorAll(".cat-item").forEach(function (li) {
-    li.addEventListener("click", function () { abrirCategoria(li.dataset.cat); });
+    li.addEventListener("click", function () {
+      if (li.dataset.cat === "inicio") mostrarInicio(); else abrirCategoria(li.dataset.cat);
+    });
   });
 }
 
-// Marca en negrita (clase "activa") la categoría abierta dentro del sidebar,
-// y se la quita a todas las demás.
+// Marca la pastilla de la vista abierta (clase "activa") y se la quita a
+// las demás. Sin categoría abierta (categoriaActual = null) es el inicio.
 function marcarCategoriaActiva() {
   listaCategorias.querySelectorAll(".cat-item").forEach(function (li) {
-    li.classList.toggle("activa", li.dataset.cat === categoriaActual);
+    li.classList.toggle("activa", li.dataset.cat === (categoriaActual || "inicio"));
   });
 }
 
@@ -272,8 +289,12 @@ function etiquetasHTML(nombres) {
     return '<span class="etiqueta-genero" style="background:' + color + '">' + n + '</span>';
   }).join(" ");
 }
-// Edición (formulario): todas las etiquetas existentes, marcando las elegidas.
-// Cada una trae su "×" para poder eliminarla del todo (no solo desmarcarla).
+// Edición (formulario). Se dibujan dos cosas:
+//   - en la fila Género, SOLO las etiquetas elegidas (#f-etiquetas-elegidas);
+//     un clic en una la desmarca;
+//   - dentro del cajón (#f-etiquetas), TODAS las existentes, marcando las
+//     elegidas; un clic prende/apaga, y cada una trae su "×" para borrarla
+//     del todo (no solo desmarcarla).
 function renderEtiquetasFormulario() {
   const cont = document.getElementById("f-etiquetas");
   if (!cont) return;   // el formulario todavía no está en pantalla
@@ -284,7 +305,29 @@ function renderEtiquetasFormulario() {
       + '<span class="etiqueta-quitar" data-quitar="' + g.nombre + '" title="Eliminar etiqueta">×</span>'
       + '</span>';
   }).join("");
+
+  const elegidas = document.getElementById("f-etiquetas-elegidas");
+  if (!elegidas) return;
+  elegidas.innerHTML = generosSeleccionados.length
+    ? generosSeleccionados.map(function (nombre) {
+        const tag = generosDisponibles.find(function (g) { return g.nombre === nombre; });
+        const color = tag ? tag.color : "#e5e5e5";
+        return '<span class="etiqueta-genero activa" data-genero="' + nombre + '" style="background:' + color + '" title="Quitar">'
+          + nombre + '<span class="etiqueta-x">×</span></span>';
+      }).join("")
+    : '<span class="sin-generos">Sin género todavía</span>';
 }
+
+// Cierra el cajón de géneros al hacer clic en cualquier otro lado. Se usa
+// "mousedown" (y no "click") porque al marcar una etiqueta, el cajón se
+// redibuja por dentro: para cuando llega el "click", el elemento
+// clickeado ya no está en la página y parecería un clic "afuera".
+document.addEventListener("mousedown", function (e) {
+  const cajon = document.getElementById("f-generos-cajon");
+  if (!cajon || cajon.hidden) return;
+  if (cajon.contains(e.target) || e.target.closest("#f-generos-abrir")) return;
+  cajon.hidden = true;
+});
 
 // Borra una etiqueta de género DE RAÍZ en el backend (no solo la desmarca
 // acá). Gracias al ON DELETE CASCADE de la tabla puente, el backend ya se
@@ -317,11 +360,105 @@ function establecerGaleria(html) {
 async function abrirCategoria(cat) {
   categoriaActual = cat;
   marcarCategoriaActiva();
+  // Salgo del inicio y "tiño" toda la página con los colores de esta
+  // categoría: los dejo como variables CSS en el <body>, y desde ahí los usan
+  // el fondo, el encabezado-afiche, los botones, las tarjetas, la ficha y el
+  // formulario (ver "DENTRO DE UNA CATEGORÍA" en style.css).
+  contenido.classList.remove("en-inicio");
+  const c = categoriaPorId(cat);
+  document.body.classList.add("en-categoria");
+  document.body.style.setProperty("--color-cat", c.color);
+  document.body.style.setProperty("--circulo-cat", c.circulo);
+  document.body.style.setProperty("--texto-cat", c.texto);
+  document.body.style.setProperty("--numero-cat", c.numero);
+  window.scrollTo(0, 0);
+  posicionGaleria = null;   // categoría recién abierta: la galería parte desde arriba
   // Los géneros son independientes por categoría (Libros no ve las
   // etiquetas de Películas, ni al revés) - por eso hay que volver a
   // pedirlos cada vez que cambio de categoría, no solo una vez al arrancar.
   await cargarGeneros();
-  mostrarGaleria();
+  await mostrarGaleria();
+}
+
+// ===== INICIO: un mosaico de "afiches" (cuadrado + círculo) =====
+// Pide las entradas de las 6 categorías a la vez (en paralelo) y arma un
+// mosaico de bloques de color de distintos tamaños, como la paleta: un
+// bloque con el saludo y mi foto, y un afiche por categoría, con el número
+// de entradas dentro de su círculo (al pasar el mouse, el círculo muestra
+// una de sus portadas).
+async function mostrarInicio() {
+  categoriaActual = null;
+  portadaEnModoMover = null;
+  marcarCategoriaActiva();
+  contenido.classList.add("en-inicio");
+  // Saco el "tinte" de la última categoría abierta.
+  document.body.classList.remove("en-categoria");
+  ["--color-cat", "--circulo-cat", "--texto-cat", "--numero-cat"].forEach(function (v) {
+    document.body.style.removeProperty(v);
+  });
+  window.scrollTo(0, 0);
+  galeria.innerHTML = '<p class="vacio">Cargando...</p>';
+
+  const listas = await Promise.all(categorias.map(function (c) {
+    return fetch(API_URL + "/entradas/" + c.id)
+      .then(function (r) { return r.json(); })
+      .then(function (filas) { return filas.map(adaptarEntrada); });
+  }));
+  // Si mientras cargaba se abrió una categoría, no piso esa vista.
+  if (categoriaActual !== null) return;
+
+  // De paso actualizo los numeritos de la barra superior con lo que ya traje.
+  const porCategoria = {};
+  conteos = {};
+  categorias.forEach(function (c, i) {
+    porCategoria[c.id] = listas[i];
+    conteos[c.id] = listas[i].length;
+  });
+  construirSidebar();
+  marcarCategoriaActiva();
+
+  const hora = new Date().getHours();
+  const saludo = hora < 12 ? "Buenos días" : (hora < 20 ? "Buenas tardes" : "Buenas noches");
+  const fecha = new Date().toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+  // Bloque del saludo: verde oscuro + círculo lila (con mi foto adentro).
+  let html = '<section class="bento">'
+    + '<div class="tile tile-saludo">'
+    +   '<div class="saludo-textos">'
+    +     '<p class="saludo-fecha">' + fecha + '</p>'
+    +     '<h1 class="saludo-titulo">' + saludo + ',<br><em>' + USUARIO.nombre + '</em>.</h1>'
+    +   '</div>'
+    +   '<span class="tile-circulo saludo-circulo">' + avatarHTML("avatar-saludo") + '</span>'
+    + '</div>';
+
+  // Un afiche por categoría. La portada del círculo es la primera con foto
+  // (en el orden que les di en la grilla); si no hay ninguna, el círculo
+  // queda solo con el número.
+  html += categorias.map(function (c, i) {
+    const lista = porCategoria[c.id];
+    const conFoto = lista.find(function (p) { return p.portada; });
+    const foto = conFoto ? '<span class="circulo-foto" ' + estiloPortada(conFoto) + '></span>' : '';
+    return '<button class="tile tile-' + c.id + (conFoto ? ' con-foto' : '') + '" data-cat="' + c.id + '" style="'
+      + '--color-cat:' + c.color + ';--circulo-cat:' + c.circulo + ';--texto-cat:' + c.texto + ';--numero-cat:' + c.numero
+      + ';animation-delay:' + (60 + i * 60) + 'ms">'
+      + '<span class="tile-nombre">' + c.nombre + '</span>'
+      + '<span class="tile-flecha">→</span>'
+      + '<span class="tile-circulo">'
+      +   foto
+      +   '<span class="tile-numero">' + lista.length + '</span>'
+      + '</span>'
+      + '<span class="tile-conteo">' + (lista.length === 1 ? 'entrada' : 'entradas') + '</span>'
+      + '</button>';
+  }).join("") + '</section>';
+
+  establecerGaleria(html);
+}
+
+// Estilo inline de una portada con foto (grilla, ficha, mosaico del inicio):
+// la imagen y su encuadre guardado (posicionX/posicionY). Sin foto devuelve
+// "" y la portada queda del color de la categoría (ver .portada en style.css).
+function estiloPortada(p) {
+  if (!p.portada) return '';
+  return 'style="background-image:url(\'' + p.portada + '\');background-position:' + p.posicionX + '% ' + p.posicionY + '%"';
 }
 
 // "Traductor" entre lo que devuelve Postgres y lo que espera mi HTML:
@@ -371,6 +508,7 @@ async function cargarGeneros() {
 // nada real - por eso el mensaje "Cargando..." que se ve un instante primero.
 async function mostrarGaleria() {
   portadaEnModoMover = null;   // se va a redibujar todo: no queda ninguna portada "en modo"
+  const categoriaPedida = categoriaActual;
   tituloCategoria.textContent = titulos[categoriaActual];
   galeria.innerHTML = '<p class="vacio">Cargando...</p>';
 
@@ -378,9 +516,14 @@ async function mostrarGaleria() {
   // en vez de uno después del otro - no dependen entre sí, así que no tiene
   // sentido esperar a que termine el primero para recién pedir el segundo.
   await Promise.all([recargarEntradasActuales(), actualizarSidebar()]);
+  // Si mientras cargaba me fui a otra vista (inicio u otra categoría), no la piso.
+  if (categoriaActual !== categoriaPedida) return;
 
-  contadorEntradas.textContent = "Entradas: [" + entradasActuales.length + "]";
-  let html = '<button class="btn-retro" id="btn-agregar">+ agregar</button>';
+  const n = entradasActuales.length;
+  // El contador es el "círculo" del encabezado-afiche: número grande arriba,
+  // la palabra abajo (ver .contador en style.css).
+  contadorEntradas.innerHTML = '<span class="contador-numero">' + n + '</span>' + (n === 1 ? "entrada" : "entradas");
+  let html = '<button class="btn btn-primario" id="btn-agregar">+ Nueva entrada</button>';
 
   if (entradasActuales.length === 0) {
     html += '<p class="vacio">Todavía no hay nada aquí. ¡Pronto!</p>';
@@ -396,16 +539,8 @@ async function mostrarGaleria() {
     html += '<div class="grid-cards">' + entradasActuales.map(function (p, i) {
       // data-index nos permite saber qué película se clickeó (es la posición
       // dentro de entradasActuales, no el id real de la base de datos).
-      // Cuando hay foto, apilo DOS fondos en la misma declaración (separados
-      // por coma): el punteado va PRIMERO en la lista (queda arriba, semi-
-      // transparente gracias al rgba) y la foto real va SEGUNDA (queda
-      // debajo, se ve a través del punteado). Cada valor de
-      // background-size/position "hace pareja" con la imagen de fondo que
-      // está en su mismo orden dentro de la lista.
-      // Mismo posicionX/posicionY que la ficha (antes era "center" fijo acá).
-      const fondo = p.portada
-        ? 'style="background-image:radial-gradient(rgba(20,20,20,0.18) 1.1px, transparent 1.3px), url(\'' + p.portada + '\');background-size:5px 5px, cover;background-position:0 0, ' + p.posicionX + '% ' + p.posicionY + '%"'
-        : '';
+      // Mismo posicionX/posicionY que la ficha (ver estiloPortada).
+      const fondo = estiloPortada(p);
       const valorSubtitulo = campoSubtitulo ? p.detalles[campoSubtitulo.id] : "";
       const autor = valorSubtitulo ? '<p class="card-autor">' + valorSubtitulo + '</p>' : '';
       const sinopsis = p.sinopsis ? '<p class="card-sinopsis">' + p.sinopsis + '</p>' : '';
@@ -418,7 +553,9 @@ async function mostrarGaleria() {
       // style.css). Lo tapo en 300ms para que con muchas entradas no se
       // demore una eternidad en terminar de aparecer la última.
       return '<div class="card" data-index="' + i + '" draggable="true" style="animation-delay:' + Math.min(i * 30, 300) + 'ms">'
-        + '<div class="portada" draggable="false" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div>'
+        // "Afiche": un bloque del color de la categoría con la portada
+        // recortada en círculo al centro (ver .card-afiche en style.css).
+        + '<div class="card-afiche"><div class="portada" draggable="false" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div></div>'
         + '<div class="card-info"><p class="card-titulo">' + p.titulo + '</p>'
         + autor + sinopsis
         + '<div class="estrellas">' + estrellasHTML(p.estrellas) + '</div>'
@@ -428,6 +565,13 @@ async function mostrarGaleria() {
   }
 
   establecerGaleria(html);
+  // Si vengo de una ficha (volver, guardar o eliminar), vuelvo a la altura
+  // en la que estaba la galería cuando la abrí, y la "olvido" (así la
+  // próxima vez que se dibuje por otro motivo, no salta a esa altura).
+  if (posicionGaleria !== null) {
+    window.scrollTo(0, posicionGaleria);
+    posicionGaleria = null;
+  }
   document.getElementById("btn-agregar").addEventListener("click", mostrarFormulario);
   // Una portada por tarjeta (las que no tienen foto, activarModoMoverPortada
   // no hace nada con ellas).
@@ -531,7 +675,7 @@ function activarModoMoverPortada(el, p) {
     nuevoY = Math.max(0, Math.min(100, nuevoY));
     p.posicionX = nuevoX;
     p.posicionY = nuevoY;
-    el.style.backgroundPosition = "0 0, " + nuevoX + "% " + nuevoY + "%";
+    el.style.backgroundPosition = nuevoX + "% " + nuevoY + "%";
   });
 
   el.addEventListener("pointerup", async function () {
@@ -568,61 +712,80 @@ function activarModoMoverPortada(el, p) {
   });
 }
 
-// ===== FICHA (al hacer clic en una película) =====
+// ===== FICHA Y FORMULARIO: el "afiche" de dos columnas =====
+// La ficha (ver una entrada) y el formulario (crearla o editarla) usan el
+// MISMO armado, así editar se siente como "abrir" el afiche y no como
+// cambiar de pantalla:
+//   - a la izquierda (.af-lado), un bloque del color de la categoría con la
+//     portada, las estrellas, los géneros y la fecha en que la vi;
+//   - a la derecha (.af-cuerpo), el título grande y el bloque Detalles, que
+//     se estira hasta el final del bloque de color;
+//   - abajo, a todo el ancho (.af-ancho), los bloques Sinopsis y Comentario.
+// En el formulario, cada cosa queda en el mismo lugar, pero escribible.
+
+// Una fila "etiqueta + valor" de un bloque (la usan la ficha y el formulario).
+function filaDato(etiqueta, valorHtml) {
+  return '<div class="af-fila">'
+    + '<span class="af-etiqueta">' + etiqueta + '</span>'
+    + '<div class="af-valor">' + valorHtml + '</div>'
+    + '</div>';
+}
+
+// Un bloque con su título chico arriba ("Detalles", "Sinopsis"...).
+function bloqueAfiche(titulo, contenidoHtml, claseExtra) {
+  return '<div class="af-bloque' + (claseExtra ? ' ' + claseExtra : '') + '">'
+    + '<p class="af-bloque-titulo">' + titulo + '</p>'
+    + contenidoHtml
+    + '</div>';
+}
+
+// ===== FICHA (al hacer clic en una entrada) =====
 // Dibuja el detalle completo de una entrada. "i" es su posición dentro de
 // entradasActuales (no su id real).
 function mostrarFicha(i) {
   portadaEnModoMover = null;   // se va a redibujar todo: no queda ninguna portada "en modo"
   fichaActual = i;
+  window.scrollTo(0, 0);
   const p = entradasActuales[i];
-  // Mismo truco de "dos fondos apilados" que en la tarjeta de la galería:
-  // punteado semitransparente encima, foto real debajo. A diferencia de la
-  // tarjeta, acá la posición de la foto NO es fija ("center") - uso
-  // posicionX/posicionY, que se ajustan con el mismo botón/modo "mover"
-  // que las portadas de la grilla (ver activarModoMoverPortada).
-  const fondo = p.portada
-    ? 'style="background-image:radial-gradient(rgba(20,20,20,0.18) 1.1px, transparent 1.3px), url(\'' + p.portada + '\');background-size:5px 5px, cover;background-position:0 0, ' + p.posicionX + '% ' + p.posicionY + '%"'
-    : '';
-  // Una fila "<b>Etiqueta:</b> valor" por cada campo extra de esta
-  // categoría (Director/a+Estudio+Fecha+País para películas, Autora/o+
-  // Editorial+País+Páginas+Formato para libros, etc.) - "—" si está vacío.
-  const filasExtraFicha = camposExtraDe(categoriaActual).map(function (campo) {
-    return '<p class="dato"><b>' + campo.etiqueta + ':</b> ' + (p.detalles[campo.id] || "—") + '</p>';
+  // Misma foto y encuadre que la tarjeta de la grilla; se ajusta con el
+  // mismo botón/modo "mover" (ver activarModoMoverPortada).
+  const fondo = estiloPortada(p);
+  // Una fila por cada campo extra de esta categoría (Director/a, Estudio...
+  // para películas; Autora/o, Editorial... para libros) - "—" si está vacío.
+  const filasDetalles = camposExtraDe(categoriaActual).map(function (campo) {
+    return filaDato(campo.etiqueta, p.detalles[campo.id] || "—");
   }).join("");
   // "Fecha en que la vi/leí", con la etiqueta que le toque a esta categoría
-  // (o nada, si esa categoría no la usa - ver etiquetaFechaVista).
+  // (o nada, si esa categoría no la usa o no la anoté).
   const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
-  const filaFechaVista = etiquetaFV
-    ? '<p class="dato"><b>' + etiquetaFV + ':</b> ' + (p.fechaVista || "—") + '</p>'
-    : "";
-  const generosFicha = p.generos || [];
+  const fechaVista = (etiquetaFV && p.fechaVista)
+    ? '<p class="af-fecha"><span>' + etiquetaFV + '</span>' + p.fechaVista + '</p>'
+    : '';
+  const generos = p.generos || [];
+
   const html =
     '<div class="ficha-acciones">'
-    +   '<button class="btn-retro" id="btn-volver">← volver</button>'
-    +   '<button class="btn-retro" id="btn-editar">Editar</button>'
-    +   '<button class="btn-retro btn-eliminar" id="btn-eliminar" title="Eliminar" aria-label="Eliminar">' + iconoPapelera + '</button>'
+    +   '<button class="btn" id="btn-volver">← volver</button>'
+    +   '<button class="btn" id="btn-editar">Editar</button>'
+    +   '<button class="btn btn-eliminar" id="btn-eliminar" title="Eliminar" aria-label="Eliminar">' + iconoPapelera + '</button>'
     + '</div>'
-    // La portada ya no va al lado del texto (era chica, 140x200) - ahora es
-    // un banner ancho arriba de todo, como una portada de verdad. Por eso
-    // salió del <div class="ficha-cabecera"> que las ponía una junto a la
-    // otra (ver style.css: esa clase ya no se usa más acá).
-    + '<div class="ficha-portada" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div>'
-    + '<div class="ficha-datos">'
-    +     '<h2 class="ficha-titulo">' + p.titulo + '</h2>'
-    +     '<p class="ficha-sub">Título en español: ' + (p.tituloEs || "—") + '</p>'
-    // Estrellas de SOLO LECTURA acá: la calificación solo se cambia entrando
-    // a "Editar" (ver filaPropiedad("estrella", ...) en mostrarFormulario).
-    +     '<div class="rating-edit">' + estrellasHTML(p.estrellas) + '</div>'
-    +     filasExtraFicha
-    +     '<p class="dato"><b>Género:</b> ' + etiquetasHTML(generosFicha) + '</p>'
-    +     filaFechaVista
-    + '</div>'
-    + '<p class="ficha-label">Sinopsis</p>'
-    + '<p class="ficha-texto">' + (p.sinopsis || "—") + '</p>'
-    + '<details class="ficha-comentario-desplegable">'
-    +   '<summary>Mi comentario</summary>'
-    +   '<div class="ficha-comentario">&gt; ' + (p.comentario || "—") + '</div>'
-    + '</details>';
+    + '<div class="afiche-ficha">'
+    +   '<aside class="af-lado">'
+    +     '<div class="ficha-portada" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div>'
+    // Estrellas de SOLO LECTURA acá: la calificación se cambia en "Editar".
+    +     '<div class="af-estrellas">' + estrellasHTML(p.estrellas) + '</div>'
+    +     (generos.length ? '<div class="af-generos">' + etiquetasHTML(generos) + '</div>' : '')
+    +     fechaVista
+    +   '</aside>'
+    +   '<section class="af-cuerpo">'
+    +     '<h2 class="af-titulo">' + p.titulo + '</h2>'
+    +     (p.tituloEs ? '<p class="af-subtitulo">' + p.tituloEs + '</p>' : '')
+    +     bloqueAfiche("Detalles", filasDetalles, "af-detalles")
+    +   '</section>'
+    // Sinopsis y Comentario van fuera de la columna: a todo el ancho, abajo.
+    +   bloqueAfiche("Sinopsis", '<p class="af-texto">' + (p.sinopsis || "—") + '</p>', "af-ancho")
+    +   bloqueAfiche("Comentario", '<p class="af-texto af-cita">' + (p.comentario || "Todavía no escribo nada.") + '</p>', "af-ancho af-opinion")
+    + '</div>';
   establecerGaleria(html);
 
   const elPortada = document.querySelector(".ficha-portada");
@@ -630,10 +793,13 @@ function mostrarFicha(i) {
 }
 
 // ===== FORMULARIO PARA AGREGAR O EDITAR =====
-// Si se pasa "indice", el formulario se precarga con esa ficha (viene de
-// entradasActuales) y al guardar se reemplaza en vez de crear una nueva.
+// Mismo afiche que la ficha, pero escribible. Si se pasa "indice", se
+// precarga con esa entrada (de entradasActuales) y al guardar se reemplaza
+// en vez de crear una nueva. Los id de los campos (f-titulo, f-sinopsis...)
+// son los que lee guardarPelicula().
 function mostrarFormulario(indice) {
   indiceEditando = (typeof indice === "number") ? indice : null;
+  window.scrollTo(0, 0);
   const editando = indiceEditando !== null ? entradasActuales[indiceEditando] : null;
 
   portadaSubida = editando ? (editando.portada || "") : "";
@@ -642,14 +808,12 @@ function mostrarFormulario(indice) {
 
   const val = function (campo) { return editando ? escaparAtributo(editando[campo]) : ""; };
   const texto = function (campo) { return editando ? (editando[campo] || "") : ""; };
-  // Como val()/texto(), pero para leer adentro de "detalles" en vez de
-  // directo del objeto (autor, editorial, paginas... ver camposExtra).
+  // Como val(), pero para leer adentro de "detalles" (autor, editorial...).
   const valDetalle = function (campo) { return editando ? escaparAtributo(editando.detalles[campo]) : ""; };
 
-  // Una fila de formulario por cada campo extra de esta categoría. Si el
-  // campo es "select" (como Formato: Físico/Digital), armo un <select> con
-  // sus opciones; si no, un <input> de texto normal, igual que los demás.
-  const filasExtraForm = camposExtraDe(categoriaActual).map(function (campo) {
+  // Una fila por cada campo extra de esta categoría. Si el campo es
+  // "select" (como Formato: Físico/Digital), un <select>; si no, un <input>.
+  const filasDetalles = camposExtraDe(categoriaActual).map(function (campo) {
     let campoHtml;
     if (campo.tipo === "select") {
       const opcionesHtml = campo.opciones.map(function (op) {
@@ -658,59 +822,75 @@ function mostrarFormulario(indice) {
       }).join("");
       campoHtml = '<select id="f-' + campo.id + '">' + opcionesHtml + '</select>';
     } else {
-      campoHtml = '<input id="f-' + campo.id + '" type="text" autocomplete="off" value="' + valDetalle(campo.id) + '">';
+      campoHtml = '<input id="f-' + campo.id + '" type="text" autocomplete="off" placeholder="—" value="' + valDetalle(campo.id) + '">';
     }
-    return filaPropiedad(campo.icono, campo.etiqueta, campoHtml);
+    return filaDato('<label for="f-' + campo.id + '">' + campo.etiqueta + '</label>', campoHtml);
   }).join("");
-  // "Fecha en que la vi/leí": con la etiqueta de esta categoría, o nada si
-  // esta categoría no la usa.
-  const etiquetaFVForm = etiquetaFechaVistaDe(categoriaActual);
-  const filaFechaVistaForm = etiquetaFVForm
-    ? filaPropiedad("calendario", etiquetaFVForm, '<input id="f-fechaVista" type="text" autocomplete="off" value="' + val("fechaVista") + '">')
-    : "";
+
+  // Géneros: en la fila solo se ven los elegidos + el botón "Elegir
+  // géneros", que abre un cajón flotante (encima de la página, así la fila
+  // no crece) con todas las etiquetas, una barra para bajar si son muchas,
+  // y el campo para crear una nueva. Ver renderEtiquetasFormulario().
+  const filaGeneros = filaDato("Género",
+    '<div class="generos-fila">'
+    +   '<div class="etiquetas-form" id="f-etiquetas-elegidas"></div>'
+    +   '<button type="button" class="btn-cajon" id="f-generos-abrir">Elegir géneros ▾</button>'
+    +   '<div class="generos-cajon" id="f-generos-cajon" hidden>'
+    +     '<p class="generos-cajon-titulo">Toca para marcar o desmarcar</p>'
+    +     '<div class="etiquetas-form" id="f-etiquetas"></div>'
+    +     '<div class="etiqueta-nueva">'
+    +       '<input id="f-genero-nuevo" type="text" autocomplete="off" placeholder="nueva etiqueta...">'
+    +       '<button type="button" class="btn" id="f-genero-agregar">+ etiqueta</button>'
+    +     '</div>'
+    +   '</div>'
+    + '</div>');
+
+  // "Fecha en que la vi/leí": con la etiqueta de esta categoría, o nada.
+  const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
+  const campoFechaVista = etiquetaFV
+    ? '<label class="af-fecha f-fecha"><span>' + etiquetaFV + '</span>'
+      + '<input id="f-fechaVista" type="text" autocomplete="off" placeholder="ej: 11 de noviembre, 2026" value="' + val("fechaVista") + '"></label>'
+    : '';
+
   // El link de portada solo se precarga si era un link (no una imagen subida en base64).
   const linkPortada = (editando && editando.portada && editando.portada.indexOf("data:") !== 0)
     ? editando.portada : "";
-  // La envuelvo en un <div class="preview-imagen"> porque una <img> sola no
-  // puede mostrar un fondo CSS "debajo" de sí misma (ella ocupa todo su
-  // propio recuadro) - el punteado semitransparente se dibuja con ::after
-  // sobre este contenedor, ver style.css.
-  const previewInicial = portadaSubida
-    ? '<div class="preview-imagen"><img src="' + portadaSubida + '"></div>'
-    : "";
 
-  // autocomplete="off" en cada input/textarea: sin esto, el navegador
-  // "recuerda" cosas que escribí antes en campos parecidos y las sugiere -
-  // no es un dato mío que quede guardado en ningún lado (eso ya no pasa
-  // desde que se borró localStorage), es el propio navegador ofreciéndome
-  // autocompletar. Con esto se lo desactivo.
+  // autocomplete="off" en cada campo: que el navegador no sugiera cosas
+  // escritas antes en campos parecidos.
   const html =
-    '<div class="formulario">'
-    + filaPropiedad("texto", "Título", '<input id="f-titulo" type="text" autocomplete="off" value="' + val("titulo") + '">')
-    + filaPropiedad("texto", "Título en español", '<input id="f-tituloEs" type="text" autocomplete="off" value="' + val("tituloEs") + '">')
-    + filasExtraForm
-    + filaPropiedad("etiqueta", "Género",
-        '<div class="etiquetas-form" id="f-etiquetas"></div>'
-        + '<div class="etiqueta-nueva">'
-        +   '<input id="f-genero-nuevo" type="text" autocomplete="off" placeholder="nueva etiqueta...">'
-        +   '<button type="button" class="btn-retro" id="f-genero-agregar">+ etiqueta</button>'
-        + '</div>')
-    + filaFechaVistaForm
-    + filaPropiedad("estrella", "Calificación", '<div class="rating-edit" id="f-rating">' + estrellasEditablesHTML(estrellasFormulario) + '</div>')
-    + filaPropiedad("parrafo", "Sinopsis", '<textarea id="f-sinopsis" rows="3" autocomplete="off">' + texto("sinopsis") + '</textarea>')
-    + filaPropiedad("comentario", "Mi comentario", '<textarea id="f-comentario" rows="3" autocomplete="off">' + texto("comentario") + '</textarea>')
-    + filaPropiedad("imagen", "Portada",
-        '<label class="btn-retro" for="f-archivo">Elegir imagen</label>'
-        + (portadaSubida || linkPortada ? ' <button type="button" class="btn-retro btn-eliminar" id="f-quitar-imagen">Quitar imagen</button>' : '')
-        + '<input id="f-archivo" type="file" accept="image/*" class="input-archivo-oculto">'
-        + '<span class="nombre-archivo" id="f-archivo-nombre">' + (portadaSubida ? "Imagen actual" : "Sin imagen") + '</span>'
-        + '<div id="f-preview">' + previewInicial + '</div>'
-        + '<input id="f-portada" type="text" autocomplete="off" placeholder="...o pega un link de imagen" value="' + escaparAtributo(linkPortada) + '">')
-    + '<p id="f-error" style="color:#a32d2d;font-size:13px;margin:6px 0 0;"></p>'
-    + '<div class="form-acciones">'
-    +   '<button class="btn-retro" id="f-guardar">Guardar</button>'
-    +   '<button class="btn-retro" id="f-cancelar">Cancelar</button>'
-    + '</div>'
+    '<div class="afiche-ficha es-formulario">'
+    +   '<aside class="af-lado">'
+    // La portada es una zona para hacer clic (abre el selector de archivos,
+    // por el <label for="f-archivo">) o para soltar una imagen arrastrada.
+    +     '<label class="ficha-portada f-zona' + (portadaSubida ? ' tiene-imagen' : '') + '" for="f-archivo" id="f-zona">'
+    +       '<div id="f-preview">' + (portadaSubida ? '<img src="' + escaparAtributo(portadaSubida) + '" alt="">' : '') + '</div>'
+    +       '<span class="f-zona-texto">Elige o arrastra<br>una imagen</span>'
+    +     '</label>'
+    +     '<input id="f-archivo" type="file" accept="image/*" class="input-archivo-oculto">'
+    +     '<div class="f-portada-info">'
+    +       '<span class="nombre-archivo" id="f-archivo-nombre">' + (portadaSubida ? "Imagen actual" : "Sin imagen") + '</span>'
+    +       '<button type="button" class="btn-texto" id="f-quitar-imagen"' + (portadaSubida ? '' : ' hidden') + '>Quitar</button>'
+    +     '</div>'
+    +     '<input id="f-portada" class="f-link" type="text" autocomplete="off" placeholder="...o pega un link de imagen" value="' + escaparAtributo(linkPortada) + '">'
+    +     '<div class="af-estrellas rating-edit" id="f-rating">' + estrellasEditablesHTML(estrellasFormulario) + '</div>'
+    +     campoFechaVista
+    +   '</aside>'
+    +   '<section class="af-cuerpo">'
+    +     '<input id="f-titulo" class="af-titulo" type="text" autocomplete="off" placeholder="Título" value="' + val("titulo") + '">'
+    +     '<input id="f-tituloEs" class="af-subtitulo" type="text" autocomplete="off" placeholder="Título en español" value="' + val("tituloEs") + '">'
+    +     bloqueAfiche("Detalles", filasDetalles + filaGeneros, "af-detalles")
+    +   '</section>'
+    // Sinopsis, Comentario y los botones van a todo el ancho, abajo.
+    +   bloqueAfiche("Sinopsis", '<textarea id="f-sinopsis" class="af-texto" rows="4" autocomplete="off" placeholder="¿De qué se trata?">' + texto("sinopsis") + '</textarea>', "af-ancho")
+    +   bloqueAfiche("Comentario", '<textarea id="f-comentario" class="af-texto af-cita" rows="4" autocomplete="off" placeholder="¿Qué te pareció?">' + texto("comentario") + '</textarea>', "af-ancho af-opinion")
+    +   '<div class="af-ancho">'
+    +     '<p id="f-error" class="f-error"></p>'
+    +     '<div class="form-acciones">'
+    +       '<button class="btn btn-primario" id="f-guardar">Guardar</button>'
+    +       '<button class="btn" id="f-cancelar">Cancelar</button>'
+    +     '</div>'
+    +   '</div>'
     + '</div>';
   establecerGaleria(html);
 
@@ -727,32 +907,89 @@ function mostrarFormulario(indice) {
       document.getElementById("f-genero-agregar").click();
     }
   });
-  const btnQuitarImagen = document.getElementById("f-quitar-imagen");
-  if (btnQuitarImagen) btnQuitarImagen.addEventListener("click", quitarImagenFormulario);
+  document.getElementById("f-quitar-imagen").addEventListener("click", quitarImagenFormulario);
+
+  // Sinopsis y Comentario crecen solos para mostrar el texto completo (al
+  // abrir el formulario y mientras se escribe), en vez de quedar cortados
+  // con una barra para bajar adentro.
+  ["f-sinopsis", "f-comentario"].forEach(function (id) {
+    const area = document.getElementById(id);
+    ajustarAlto(area);
+    area.addEventListener("input", function () { ajustarAlto(area); });
+  });
+
+  // Abrir/cerrar el cajón de géneros (se cierra solo al hacer clic afuera,
+  // ver el listener de "mousedown" junto a renderEtiquetasFormulario).
+  document.getElementById("f-generos-abrir").addEventListener("click", function () {
+    const cajon = document.getElementById("f-generos-cajon");
+    cajon.hidden = !cajon.hidden;
+  });
+
+  // Pegar un link: la vista previa lo muestra al tiro, y pasa a ser la
+  // portada (en vez de una imagen subida antes).
+  document.getElementById("f-portada").addEventListener("input", function () {
+    const link = this.value.trim();
+    portadaSubida = "";
+    mostrarPreviewPortada(link);
+    document.getElementById("f-archivo-nombre").textContent = link ? "Imagen desde link" : "Sin imagen";
+    document.getElementById("f-quitar-imagen").hidden = !link;
+  });
+
+  // Arrastrar y soltar una imagen sobre la zona de la portada.
+  const zona = document.getElementById("f-zona");
+  zona.addEventListener("dragover", function (e) {
+    e.preventDefault();               // sin esto, el navegador no deja soltar acá
+    zona.classList.add("arrastrando-encima");
+  });
+  zona.addEventListener("dragleave", function () { zona.classList.remove("arrastrando-encima"); });
+  zona.addEventListener("drop", function (e) {
+    e.preventDefault();               // que el navegador no abra la imagen en otra pestaña
+    zona.classList.remove("arrastrando-encima");
+    cargarImagenPortada(e.dataTransfer.files[0]);
+  });
+}
+
+// Ajusta el alto de un <textarea> a su contenido: primero lo achica a
+// "auto" (para que también pueda encogerse si borro texto) y después le da
+// justo el alto que necesita (scrollHeight).
+function ajustarAlto(area) {
+  area.style.height = "auto";
+  area.style.height = area.scrollHeight + "px";
+}
+
+// Muestra (o borra, con "") la vista previa dentro de la zona de la portada.
+function mostrarPreviewPortada(src) {
+  document.getElementById("f-preview").innerHTML = src ? '<img src="' + escaparAtributo(src) + '" alt="">' : '';
+  document.getElementById("f-zona").classList.toggle("tiene-imagen", !!src);
 }
 
 // Borra la portada actual del formulario (subida o por link), sin tocar
 // el resto de los datos; recién se guarda de verdad al apretar "Guardar".
 function quitarImagenFormulario() {
   portadaSubida = "";
-  document.getElementById("f-preview").innerHTML = "";
+  mostrarPreviewPortada("");
   document.getElementById("f-portada").value = "";
   document.getElementById("f-archivo").value = "";
   document.getElementById("f-archivo-nombre").textContent = "Sin imagen";
-  document.getElementById("f-quitar-imagen").remove();
+  document.getElementById("f-quitar-imagen").hidden = true;
 }
 
-// Lee la imagen elegida y la convierte en texto (base64) para poder
-// mandarla al backend igual que cualquier otro campo de texto.
+// Se dispara al elegir un archivo con el selector.
 function leerArchivo(e) {
-  const archivo = e.target.files[0];        // el archivo que elegí
-  if (!archivo) return;
+  cargarImagenPortada(e.target.files[0]);
+}
+
+// Lee la imagen (elegida o arrastrada) y la convierte en texto (base64)
+// para poder mandarla al backend igual que cualquier otro campo de texto.
+function cargarImagenPortada(archivo) {
+  if (!archivo || archivo.type.indexOf("image/") !== 0) return;   // solo imágenes
   const lector = new FileReader();          // el "lector de archivos" del navegador
   lector.onload = function () {             // cuando termina de leer...
     portadaSubida = lector.result;          // guardo la imagen convertida en texto
-    document.getElementById("f-preview").innerHTML =
-      '<div class="preview-imagen"><img src="' + portadaSubida + '"></div>';
+    mostrarPreviewPortada(portadaSubida);
     document.getElementById("f-archivo-nombre").textContent = archivo.name;
+    document.getElementById("f-portada").value = "";   // la imagen subida manda sobre el link
+    document.getElementById("f-quitar-imagen").hidden = false;
   };
   lector.readAsDataURL(archivo);            // dispara la lectura (es asíncrona)
 }
@@ -894,6 +1131,9 @@ galeria.addEventListener("click", async function (e) {
     }
     return;
   }
+  // ¿clic en una categoría del mosaico del inicio? -> la abre
+  const tile = e.target.closest(".tile[data-cat]");
+  if (tile) { abrirCategoria(tile.dataset.cat); return; }
   // ¿clic en "volver"?
   if (e.target.closest("#btn-volver")) { mostrarGaleria(); return; }
   // ¿clic en "editar"? -> abre el formulario precargado con esta ficha
@@ -912,7 +1152,11 @@ galeria.addEventListener("click", async function (e) {
   // ¿clic en una tarjeta? -> abre su ficha (el clic en el iconito de mover
   // la portada nunca llega hasta acá: corta su propia propagación)
   const card = e.target.closest(".card");
-  if (card) { mostrarFicha(parseInt(card.dataset.index)); return; }
+  if (card) {
+    posicionGaleria = window.scrollY;   // para volver a esta misma altura al salir de la ficha
+    mostrarFicha(parseInt(card.dataset.index));
+    return;
+  }
 });
 
 // ===== ARRASTRAR Y SOLTAR TARJETAS (reordenar la grilla) =====
@@ -981,6 +1225,7 @@ galeria.addEventListener("drop", async function (e) {
         body: JSON.stringify(entrada)
       });
     }
+    posicionGaleria = window.scrollY;   // que reordenar no me mande de vuelta arriba
     await mostrarGaleria();
   }
   indiceArrastrado = null;
@@ -1008,8 +1253,8 @@ function confirmarPersonalizado(mensaje) {
       '<div class="modal-caja">'
       +   '<p class="modal-mensaje">' + mensaje + '</p>'
       +   '<div class="modal-acciones">'
-      +     '<button class="btn-retro" id="modal-cancelar">Cancelar</button>'
-      +     '<button class="btn-retro btn-eliminar" id="modal-confirmar">Eliminar</button>'
+      +     '<button class="btn" id="modal-cancelar">Cancelar</button>'
+      +     '<button class="btn btn-eliminar" id="modal-confirmar">Eliminar</button>'
       +   '</div>'
       + '</div>';
     document.body.appendChild(overlay);
@@ -1027,20 +1272,6 @@ function confirmarPersonalizado(mensaje) {
   });
 }
 
-// ===== RELOJ DE LA BARRA DE TÍTULO =====
-// Puro adorno (como el reloj de la barra de tareas de un SO viejo), pero le
-// da a la página esa sensación de "está viva" sin que yo tenga que hacer
-// nada más después de armarlo - se actualiza solo, cada segundo.
-function actualizarReloj() {
-  const el = document.getElementById("reloj");
-  if (!el) return;
-  const ahora = new Date();
-  const dosDigitos = function (n) { return String(n).padStart(2, "0"); };
-  el.textContent = dosDigitos(ahora.getHours()) + ":" + dosDigitos(ahora.getMinutes()) + ":" + dosDigitos(ahora.getSeconds());
-}
-actualizarReloj();
-setInterval(actualizarReloj, 1000);
-
 // ===== PANTALLA DE ARRANQUE: simulación de inicio de sesión =====
 // Se ve una vez al cargar la página: el correo se "tipea" letra por letra,
 // la clave aparece en puntitos, y recién al final se "aprieta" el botón -
@@ -1050,7 +1281,7 @@ setInterval(actualizarReloj, 1000);
 // puede saltar con un clic en cualquier momento, sin esperar a nada.
 function mostrarArranque(promesaDatos) {
   return new Promise(function (resolve) {
-    const correo = "malahierba@bitacora.com";
+    const correo = USUARIO.usuario + "@bitacora.com";
     const cantidadPuntosClave = 10;
     const pantalla = document.getElementById("pantalla-arranque");
     const elCorreo = document.getElementById("login-correo");
@@ -1100,7 +1331,7 @@ function mostrarArranque(promesaDatos) {
     }
 
     // Paso 3: "aprieto" el botón (mismo gesto visual que cualquier
-    // .btn-retro al hacerle clic) y recién ahí cierro - si los datos reales
+    // .btn al hacerle clic) y recién ahí cierro - si los datos reales
     // todavía no están listos, promesaDatos.then(terminar) espera a que sí
     // lo estén antes de abrir la página de verdad.
     function presionarBoton() {
@@ -1120,12 +1351,10 @@ function mostrarArranque(promesaDatos) {
 // esperar a tener los géneros ANTES de dibujar cualquier ficha o formulario
 // que los use (si no, generosDisponibles estaría vacío la primera vez).
 async function iniciar() {
-  construirSidebar();   // primer dibujo, con los conteos en 0 - se actualizan solos en mostrarGaleria
-  // abrirCategoria ya se encarga de pedir los géneros de esa categoría -
-  // antes esta línea llamaba cargarGeneros() ella misma, pero en ese
-  // momento categoriaActual todavía era null (se define recién adentro de
-  // abrirCategoria), así que hubiera pedido "/generos/null".
-  const cargaInicial = abrirCategoria(categorias[0].id);  // la página carga directo en la primera categoría
+  pintarUsuario();
+  construirSidebar();   // primer dibujo, con los conteos en 0 - se actualizan solos en mostrarInicio
+  document.getElementById("ir-inicio").addEventListener("click", mostrarInicio);
+  const cargaInicial = mostrarInicio();  // la página abre en el inicio, con todas las categorías
   await mostrarArranque(cargaInicial);
 }
 iniciar();

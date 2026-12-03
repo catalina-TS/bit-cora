@@ -1,102 +1,88 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
 
-/* ---------- PALETA DE COLORES ----------
-   Todos los colores de la página salen de acá (nada de colores sueltos
-   repetidos por el archivo): si algún día quiero cambiar el verde de fondo
-   o el crema de la ventana, esta es la única línea que toco. */
+/* ---------- PALETA Y MEDIDAS ----------
+   Estética de "afiches": bloques planos de color con un círculo encima,
+   títulos en serif (Fraunces) y texto en DM Sans.
+   La paleta son 8 parejas "cuadrado + círculo":
+     terracota #D9694A + ciruela #6B1B3B     (Películas)
+     lima #CEDD6A + verde bosque #255238     (Series)
+     rosado #E8B4CB + amarillo #F9DC8A       (Libros)
+     pervinca #8FA0EE + damasco #F5BE7A      (Juegos)
+     durazno #F7CDB8 + naranja #F98A4F       (Mangas)
+     salvia #AFC29E + ocre #B98A52           (Anime)
+     verde oscuro #344F44 + lila #E2A3D8     (saludo del inicio y login)
+     azul pizarra #3F6071 + celeste #C8DAF2  (botones principales)
+   Las de cada categoría viven en "categorias" (script.js) y llegan al CSS
+   como --color-cat (cuadrado), --circulo-cat, --texto-cat y --numero-cat. */
 :root {
-  --verde: #5ec26a;              /* ya no se usa de fondo, queda por si lo necesito en otro lado */
-  --verde-pastel-claro: #e7f4e0;  /* fondo de la página: el tono claro del cuadriculado */
-  --verde-pastel-oscuro: #cbe8bd; /* fondo de la página: el tono oscuro del cuadriculado */
-  --crema: #f4efe2;               /* fondo de la ventana y de los botones */
-  --crema-clara: #fbf7ec;         /* fondo un poco más claro, para portadas y scrollbar */
-  --tinta: #141414;               /* el "negro" de todos los textos y bordes */
-  --gris-estrella: #cbc4b4;       /* estrella vacía */
-  --amarillo-estrella: #ffc93c;   /* estrella llena */
-  /* Flechita de mouse, negra, para toda la página (normal y clickeable). */
-  --cursor-flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='24' viewBox='0 0 22 24'%3E%3Cpath d='M3 2 L3 19 L7.2 15.2 L10.3 21.8 L13.6 20.2 L10.5 13.8 L17 13.8 Z' fill='%23141414' stroke='%23141414' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2;
+  --fondo: #f8f2ea;              /* papel cálido: deja que los colores resalten */
+  --superficie: #fffaf3;         /* tarjetas, modal, login */
+  --tinta: #22282b;              /* texto principal */
+  --tinta-suave: #6c6a66;        /* textos secundarios */
+  --terracota: #d9694a;          /* acentos (punto del logo, estrellas) */
+  --verde-oscuro: #344f44;
+  --lila: #e2a3d8;
+  --pizarra: #3f6071;
+  --celeste: #c8daf2;
+  --linea: rgba(34, 40, 43, 0.11);
+  --hover: rgba(34, 40, 43, 0.05);
+  --rojo: #a9302a;               /* eliminar */
+  --gris-estrella: #e6dbcf;      /* estrella vacía */
+  --amarillo-estrella: #d9694a;  /* estrella llena (terracota) */
+  --sombra: 0 1px 2px rgba(34, 40, 43, 0.05), 0 6px 20px rgba(34, 40, 43, 0.07);
+  --sombra-alta: 0 2px 6px rgba(34, 40, 43, 0.07), 0 18px 40px rgba(34, 40, 43, 0.14);
+  --radio: 18px;
+  --serif: 'Fraunces', Georgia, serif;
+  --sans: 'DM Sans', system-ui, sans-serif;
 }
 
-/* ---------- CURSOR Y RESETS BASE ----------
-   Uso mi propia flechita (--cursor-flecha) en vez de la del sistema, tanto
-   en modo normal como sobre elementos clickeables. */
-html, body { cursor: var(--cursor-flecha), auto; }
-button, .cat-item, .card, .etiqueta-genero, summary {
-  cursor: var(--cursor-flecha), pointer;
-}
-
-/* Con esto, el padding y el borde de un elemento se descuentan de su ancho
-   declarado en vez de sumarse - así los cálculos de layout no me sorprenden. */
+/* ---------- RESETS BASE ---------- */
 * { box-sizing: border-box; }
-
-/* El recuadro de foco solo debe verse en los campos donde se escribe. */
+button, .cat-item, .card, .etiqueta-genero, summary, .tile[data-cat] { cursor: pointer; }
 button, .cat-item, .card, .etiqueta-genero, summary { outline: none; }
-/* Y el cursor de texto (I-beam) no debe aparecer en ningún lado de la
-   página excepto donde se puede escribir: en vez de ir tapando elemento
-   por elemento, se desactiva la selección de texto en todo y se vuelve a
-   activar solo en los campos de escritura. */
+button:focus-visible, .tile:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 3px;
+}
+/* Sin selección de texto (ni cursor I-beam) salvo en los campos de escritura. */
 body { user-select: none; }
 input, textarea { user-select: text; }
-/* Firefox deja un borde punteado dentro del botón después de hacer clic;
-   "outline: none" no lo saca porque es una propiedad aparte. */
-button::-moz-focus-inner {
-  border: 0;
-  padding: 0;
-}
+button::-moz-focus-inner { border: 0; padding: 0; }
 input:focus, textarea:focus, select:focus {
   outline: 2px solid var(--tinta);
   outline-offset: 1px;
 }
 
-/* ---------- BARRA DE SCROLL (misma estética: crema + borde negro grueso) ---------- */
-* {
-  scrollbar-width: auto;              /* Firefox */
-  scrollbar-color: var(--tinta) var(--crema-clara);
-}
-::-webkit-scrollbar { width: 14px; height: 14px; }
-::-webkit-scrollbar-track {
-  background: var(--crema-clara);
-  border-left: 2px solid var(--tinta);
-}
+/* Barra de scroll discreta */
+* { scrollbar-width: thin; scrollbar-color: rgba(34, 40, 43, 0.25) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: var(--crema);
-  border: 2px solid var(--tinta);
-  border-radius: 8px;
+  background: rgba(34, 40, 43, 0.22);
+  border-radius: 10px;
+  border: 3px solid var(--fondo);
 }
-::-webkit-scrollbar-thumb:hover { background: #e6ddc4; }
-::-webkit-scrollbar-corner { background: var(--crema-clara); }
 
+/* El body es una columna (barra superior + contenido) que ocupa al menos
+   todo el alto de la pantalla: así el inicio puede "estirarse" justo hasta
+   el borde de abajo (ver .contenido.en-inicio) sin que haya que bajar. */
 body {
   margin: 0;
   min-height: 100vh;
-  /* Fondo "pixelado": un cuadriculado de dos verdes pastel, armado con 4
-     gradientes lineales apilados en diagonal (el truco clásico del
-     "tablero de ajedrez" en CSS puro, sin ninguna imagen de por medio).
-     background-size chico (24px) es lo que hace que se vea como "píxeles"
-     grandes en vez de un patrón fino - si lo quieres más grueso o más fino,
-     ese es el número a tocar. */
-  background-color: var(--verde-pastel-claro);
-  background-image:
-    linear-gradient(45deg, var(--verde-pastel-oscuro) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--verde-pastel-oscuro) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--verde-pastel-oscuro) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--verde-pastel-oscuro) 75%);
-  background-size: 24px 24px;
-  background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  color: var(--tinta);
+  min-height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
+  flex-direction: column;
+  background: var(--fondo);
+  font-family: var(--sans);
+  color: var(--tinta);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ---------- PANTALLA DE ARRANQUE: simulación de inicio de sesión ----------
-   El fondo es el mismo cuadriculado pastel que uso en <body> - como si esta
-   tarjeta de "login" flotara sobre el escritorio, antes de que se abra la
-   ventana de verdad. Se le agrega la clase .oculta para desaparecer con un
-   fundido (ver mostrarArranque() en script.js), y recién después se saca
-   del DOM. */
+   Fondo verde oscuro con dos círculos planos (lila y damasco), como un
+   afiche de la paleta; la tarjeta del login flota encima. Se le agrega
+   .oculta para desaparecer con un fundido (ver mostrarArranque() en
+   script.js), y recién después se saca del DOM. */
 .pantalla-arranque {
   position: fixed;
   inset: 0;
@@ -105,344 +91,736 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  cursor: var(--cursor-flecha), pointer;
-  transition: opacity 0.4s ease;
-  background-color: var(--verde-pastel-claro);
-  background-image:
-    linear-gradient(45deg, var(--verde-pastel-oscuro) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--verde-pastel-oscuro) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--verde-pastel-oscuro) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--verde-pastel-oscuro) 75%);
-  background-size: 24px 24px;
-  background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+  cursor: pointer;
+  transition: opacity 0.5s ease;
+  background:
+    radial-gradient(circle at 76% 28%, var(--lila) 0 18vmax, transparent calc(18vmax + 1px)),
+    radial-gradient(circle at 18% 82%, #f5be7a 0 12vmax, transparent calc(12vmax + 1px)),
+    var(--verde-oscuro);
 }
-.pantalla-arranque.oculta {
-  opacity: 0;
-  pointer-events: none;
-}
+.pantalla-arranque.oculta { opacity: 0; pointer-events: none; }
 .login-caja {
-  background: var(--crema);
-  border: 3px solid var(--tinta);
-  border-radius: 14px;
-  box-shadow: 8px 8px 0 var(--tinta);
-  padding: 26px 28px;
+  background: var(--superficie);
+  border-radius: 28px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.25);
+  padding: 32px 30px 26px;
   width: 100%;
-  max-width: 280px;
+  max-width: 320px;
   text-align: center;
+  animation: aparecer-tarjeta 0.5s ease both;
 }
 .login-avatar {
-  width: 64px; height: 64px;
-  margin: 0 auto 14px;
-  border-radius: 50%;
-  background: var(--crema-clara);
-  border: 3px solid var(--tinta);
   display: flex;
-  align-items: center;
   justify-content: center;
+  margin: 0 auto 16px;
 }
-.login-titulo { margin: 0 0 4px; font-weight: 700; font-size: 18px; }
-.login-sub { margin: 0 0 16px; font-size: 12px; opacity: 0.7; line-height: 1.4; }
-/* Los "campos" no son inputs de verdad - son divs donde script.js va
-   agregando texto letra por letra (correo) o puntito por puntito (clave),
-   con calma, para simular que alguien los está tipeando. */
+.login-titulo { margin: 0 0 4px; font-family: var(--serif); font-weight: 500; font-size: 26px; }
+.login-sub { margin: 0 0 20px; font-size: 13px; color: var(--tinta-suave); line-height: 1.4; }
+/* Los "campos" no son inputs de verdad: script.js les va agregando texto
+   letra por letra. Siempre en una sola línea y del mismo alto. */
 .login-campo {
-  border: 2px solid var(--tinta);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: 12px;
+  padding: 11px 14px;
   margin-bottom: 10px;
   font-size: 14px;
   min-height: 1.3em;
-  background: var(--crema-clara);
+  height: 42px;
+  background: rgba(34, 40, 43, 0.06);
   text-align: left;
-  /* Un campo de formulario nunca debería "envolver" el texto a una segunda
-     línea como un párrafo - si no le digo esto, al llegar a cierto largo
-     el texto salta de línea y el cuadro (y toda la tarjeta) crecen de
-     golpe en altura mientras se sigue tipeando. white-space: nowrap lo
-     mantiene siempre en una sola línea, del mismo alto siempre; si el
-     texto llegara a ser más largo que el cuadro, overflow+ellipsis lo
-     corta con "..." en vez de desbordarse. */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Cursor parpadeante en el campo que se está "tipeando" ahora mismo (la
-   clase .activo la prende/apaga script.js). */
+.login-campo.activo { box-shadow: inset 0 0 0 1.5px var(--tinta); }
 .login-campo.activo::after {
-  content: "▋";
+  content: "";
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
   margin-left: 1px;
-  animation: parpadeo-cursor 0.8s steps(1) infinite;
+  vertical-align: text-bottom;
+  background: var(--tinta);
+  animation: parpadeo-cursor 0.9s steps(1) infinite;
 }
 @keyframes parpadeo-cursor {
   0%, 50% { opacity: 1; }
   50.01%, 100% { opacity: 0; }
 }
-.login-boton { width: 100%; margin-top: 4px; }
-/* Se agrega justo antes de abrir la página, para que se vea como si de
-   verdad lo hubieran apretado (mismo gesto que .btn-retro:active). */
-.login-boton.presionado {
-  box-shadow: none;
-  transform: translate(3px, 3px);
-}
-.arranque-hint {
-  margin: 14px 0 0;
-  font-size: 11px;
-  opacity: 0.45;
-}
+.login-boton { width: 100%; margin-top: 6px; }
+.login-boton.presionado { transform: scale(0.96); opacity: 0.85; }
+.arranque-hint { margin: 16px 0 0; font-size: 11px; color: var(--tinta-suave); opacity: 0.7; }
 
-/* ---------- VENTANA (ocupa la pantalla, siempre visible) ---------- */
-.ventana {
+/* ---------- BARRA SUPERIOR: marca + categorías + usuario ---------- */
+.topbar {
+  flex: none;
   width: 100%;
-  max-width: 1400px;
-  height: 86vh;
-  background: var(--crema);
-  border: 3px solid var(--tinta);
-  border-radius: 14px;
-  box-shadow: 10px 10px 0 var(--tinta);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(248, 242, 234, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--linea);
+}
+.topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.marca {
+  flex: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  color: var(--tinta);
+}
+.marca span { color: var(--terracota); font-style: normal; }
+
+/* Mi usuario: foto redonda + nombre + @usuario, a la derecha de la barra. */
+.usuario {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.usuario-textos { display: flex; flex-direction: column; line-height: 1.15; }
+.usuario-nombre { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.usuario-arroba { font-size: 12px; color: var(--tinta-suave); white-space: nowrap; }
+/* Círculo de la foto de perfil: lila con la inicial en verde oscuro (la
+   pareja del saludo) mientras no haya foto. */
+.avatar {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px; height: 32px;
+  border-radius: 50%;
   overflow: hidden;
+  background: var(--lila);
+  color: var(--verde-oscuro);
+}
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;   /* recorta la foto en círculo sin deformarla */
+}
+/* line-height: 1 quita el espacio extra arriba y abajo de la letra, y el
+   translateY la sube un poco: una minúscula como la "c" se ve más baja que
+   el centro aunque matemáticamente esté centrada. */
+.avatar-iniciales { display: block; font-family: var(--serif); font-size: 15px; font-weight: 500; line-height: 1; transform: translateY(-0.1em); }
+.avatar-grande { width: 76px; height: 76px; }
+.avatar-grande .avatar-iniciales { font-size: 34px; }
+
+/* Las categorías como "pastillas". Cada <li> trae sus colores inline (lo
+   pone construirSidebar() en script.js). */
+.lista-categorias {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lista-categorias::-webkit-scrollbar { display: none; }
+.cat-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tinta-suave);
+  transition: background-color 0.2s, color 0.2s;
+}
+.cat-item:hover { background: var(--hover); color: var(--tinta); }
+.cat-item.activa { background: var(--color-cat); color: var(--texto-cat); }
+.cat-item[data-cat="inicio"].activa { background: var(--pizarra); color: var(--celeste); }
+/* "Sellito" de la categoría: un cuadradito de su color con su círculo
+   adentro - la paleta en miniatura. */
+.cat-punto {
+  display: inline-block;
+  flex: none;
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, var(--circulo-cat) 0 3.2px, transparent 3.7px),
+    var(--color-cat);
+}
+.cat-conteo { font-size: 12px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+
+/* ---------- CONTENIDO ---------- */
+.contenido {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+}
+/* En el inicio, el contenido se estira hasta el borde inferior de la
+   pantalla y la pared de afiches ocupa todo ese alto: se ven completos sin
+   tener que bajar. Cada nivel (contenido -> galería -> afiches) es una
+   columna flex que "crece". Si la pantalla es muy bajita, el min-height de
+   la grilla evita que los afiches se aplasten (y ahí sí aparece scroll). */
+.contenido.en-inicio {
+  display: flex;
+  flex-direction: column;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+.contenido.en-inicio .galeria {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
-
-.barra-titulo {
-  display: flex;
-  align-items: center;
-  padding: 10px 14px;
-  border-bottom: 3px solid var(--tinta);
-  flex: none;
-}
-.botones { display: flex; gap: 7px; width: 90px; }
-/* El reloj en vivo (id="reloj" en el HTML) vive dentro de este mismo span -
-   mantengo el mismo ancho (90px) que .botones para que "BITÁCORA.EXE" siga
-   centrado en la barra, como antes. */
-.espacio {
-  width: 90px;
-  text-align: right;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  opacity: 0.6;
-  font-variant-numeric: tabular-nums;   /* los números no "saltan" de ancho al cambiar */
-}
-.punto {
-  width: 12px; height: 12px;
-  border: 2px solid var(--tinta);
-  border-radius: 50%;
-  display: inline-block;
-}
-.punto.llena { background: var(--tinta); }
-.titulo {
-  flex: 1; text-align: center;
-  font-weight: 700; font-size: 15px; letter-spacing: 1px;
-}
-
-/* ---------- CUERPO: sidebar + contenido ---------- */
-.cuerpo {
-  flex: 1;
-  display: flex;
-  min-height: 0;               /* permite que el contenido scrollee adentro */
-}
-
-.sidebar {
-  width: 210px;
-  flex: none;
-  padding: 18px 14px;
-  border-right: 3px solid var(--tinta);
-  overflow-y: auto;
-}
-.sidebar-titulo {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  padding-bottom: 8px;
-  border-bottom: 3px solid var(--tinta);
-}
-.lista-categorias { list-style: none; margin: 12px 0 0; padding: 0; }
-.cat-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  /* borde izquierdo transparente por defecto, para no "saltar" de tamaño
-     cuando se vuelve visible en la categoría activa (ver .cat-item.activa) */
-  border-left: 4px solid transparent;
-  padding: 6px 4px 6px 6px;
-  cursor: var(--cursor-flecha), pointer;
-  border-radius: 5px;
-  font-size: 15px;
-  transition: background-color 0.15s;
-}
-.cat-item:hover { background: rgba(20,20,20,0.06); }
-/* --color-cat lo pone script.js inline en cada <li> (una por categoría) -
-   así cada una tiene su propio acento pastel al estar activa, reutilizando
-   la misma idea de paleta que ya uso para las etiquetas de género. */
-.cat-item.activa {
-  font-weight: 700;
-  background: var(--color-cat, rgba(20,20,20,0.06));
-  border-left-color: var(--tinta);
-}
-.cat-icono {
-  width: 18px; height: 18px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cat-icono svg { display: block; }
-.cat-nombre { flex: 1; }
-/* Numerito con la cantidad de entradas de esa categoría (lo llena
-   construirSidebar() con "conteos", que trae cargarConteos() del backend). */
-.cat-conteo {
-  flex: none;
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.55;
-  background: rgba(20, 20, 20, 0.08);
-  border-radius: 10px;
-  padding: 1px 7px;
-  min-width: 10px;
-  text-align: center;
-}
-.cat-item.activa .cat-conteo {
-  opacity: 0.75;
-  background: rgba(20, 20, 20, 0.12);
-}
-/* Pequeño "rebote" del ícono al pasar el mouse - un gesto rápido, no una
-   animación en loop, para que se sienta como un ícono de escritorio real
-   reaccionando al cursor, no una decoración que nunca para. */
-@keyframes rebote-icono {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  30% { transform: translateY(-2px) rotate(-6deg); }
-  60% { transform: translateY(0) rotate(4deg); }
-}
-.cat-item:hover .cat-icono {
-  animation: rebote-icono 0.4s ease;
-}
-
-.contenido {
-  flex: 1;
-  padding: 20px 24px;
-  overflow-y: auto;
-}
-
-/* Fundido corto cada vez que cambio de "vista" (galería <-> ficha <->
-   formulario) - ver establecerGaleria() en script.js, que agrega y saca
-   esta clase en el momento justo para disparar la animación. */
-.galeria.entrada-vista {
-  animation: aparecer-vista 0.2s ease;
-}
-@keyframes aparecer-vista {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
 .contenido-header {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
-  padding-bottom: 10px;
-  border-bottom: 3px solid var(--tinta);
-}
-.contenido-header h2 { margin: 0; font-size: 20px; }
-.contador { font-size: 14px; font-weight: 500; }
-
-/* ---------- GALERÍA Y TARJETAS (portadas apaisadas) ---------- */
-.grid-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));  /* tarjetas más anchas, más "portada" */
   gap: 16px;
-  margin-top: 14px;
+  margin-bottom: 28px;
 }
-.card {
-  border: 3px solid var(--tinta);
-  border-radius: 8px;
-  background: var(--crema-clara);
-  cursor: var(--cursor-flecha), pointer;
-  overflow: hidden;
-  transition: transform 0.08s;
-  /* "both" = se queda en el estado inicial (invisible) antes de que le
-     toque el turno según su animation-delay, y en el final después de
-     terminar - así las que todavía no "aparecieron" no se ven de golpe.
-     El animation-delay en sí lo pone script.js, distinto para cada tarjeta
-     (ver mostrarGaleria), para que aparezcan de a una en vez de todas juntas. */
-  animation: aparecer-tarjeta 0.25s ease both;
+/* En el inicio no hay "categoría abierta": el encabezado se esconde. */
+.contenido.en-inicio .contenido-header { display: none; }
+.contenido-header h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(36px, 5vw, 52px);
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
-@keyframes aparecer-tarjeta {
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.eyebrow .cat-punto {
+  width: 20px; height: 20px;
+  border-radius: 5px;
+  background:
+    radial-gradient(circle, var(--circulo-cat) 0 6px, transparent 6.5px),
+    var(--color-cat);
+}
+.contador { font-size: 14px; color: var(--tinta-suave); padding-bottom: 6px; }
+
+/* Fundido corto cada vez que cambio de vista (ver establecerGaleria()). */
+.galeria.entrada-vista { animation: aparecer-vista 0.3s ease; }
+@keyframes aparecer-vista {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-.card:hover { transform: translate(-2px, -2px); }
-.card.arrastrando { opacity: 0.4; }
-.card.sobre-destino { outline: 3px dashed var(--tinta); outline-offset: 3px; }
-.portada {
-  position: relative;         /* para ubicar el iconito "mover" encima */
-  aspect-ratio: 3 / 2;        /* portada apaisada, un poco más alta que 16:9 */
-  border-bottom: 3px solid var(--tinta);
-  background-color: var(--crema);
-  background-image: radial-gradient(var(--tinta) 1.1px, transparent 1.3px);
-  background-size: 5px 5px;
-  /* touch-action: none evita que, en el celular, arrastrar la foto (con el
-     modo "mover" prendido) también intente hacer scroll de la página. */
-  touch-action: none;
+@keyframes aparecer-tarjeta {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
-/* Iconito para reposicionar la foto: aparece solo al pasar el mouse por la
-   portada (en pantallas táctiles, sin hover, queda visible siempre). */
-.portada-mover {
+
+/* ---------- INICIO: mosaico de afiches ----------
+   4 columnas x 3 filas, con bloques de distintos tamaños: Películas grande
+   (2x2), el saludo y Juegos anchos (2x1), y el resto chicos (1x1). El lugar
+   de cada bloque lo decide grid-template-areas, por su clase. */
+.bento {
+  flex: 1 0 0;
+  min-height: 540px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  grid-template-areas:
+    "saludo saludo peliculas peliculas"
+    "series libros peliculas peliculas"
+    "juegos juegos mangas    anime";
+}
+.tile-saludo    { grid-area: saludo; }
+.tile-peliculas { grid-area: peliculas; }
+.tile-series    { grid-area: series; }
+.tile-libros    { grid-area: libros; }
+.tile-juegos    { grid-area: juegos; }
+.tile-mangas    { grid-area: mangas; }
+.tile-anime     { grid-area: anime; }
+
+/* Cada afiche: un bloque plano de color (sin degradados), el nombre arriba,
+   y un círculo grande al centro. container-type permite medir el círculo
+   según el tamaño del propio afiche (unidades cqmin), no de la pantalla. */
+.tile {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px 22px;
+  border: none;
+  border-radius: 22px;
+  background: var(--color-cat);
+  font: inherit;
+  color: var(--texto-cat);
+  text-align: left;
+  transition: transform 0.35s cubic-bezier(.2, .8, .2, 1), box-shadow 0.35s ease;
+  animation: aparecer-tarjeta 0.5s ease both;
+}
+.tile[data-cat]:hover { transform: translateY(-4px); box-shadow: var(--sombra-alta); }
+.tile > * { position: relative; flex-shrink: 0; }
+.tile-nombre {
+  z-index: 1;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 26px;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+.tile-conteo {
+  z-index: 1;
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+/* El círculo: centrado, del 62% del lado más corto del afiche. Adentro va
+   el número de entradas; si la categoría tiene alguna portada, al pasar el
+   mouse el círculo crece un poco y muestra esa foto. */
+.tile > .tile-circulo {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
-  width: 26px;
-  height: 26px;
+  left: 50%;
+  top: 54%;
+  width: 62cqmin;
+  height: 62cqmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--circulo-cat);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(244, 239, 226, 0.9);   /* var(--crema) con transparencia */
-  border: 2px solid var(--tinta);
-  border-radius: 6px;
+  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1);
+}
+.tile[data-cat]:hover .tile-circulo { transform: translate(-50%, -50%) scale(1.08); }
+.tile-numero {
+  position: relative;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 24cqmin;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--numero-cat);
+  transition: opacity 0.35s;
+}
+.circulo-foto {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
   opacity: 0;
-  transition: opacity 0.15s;
-  /* evita que arrastrar el iconito también scrollee la página en celular */
+  transform: scale(1.15);
+  transition: opacity 0.45s, transform 0.6s cubic-bezier(.2, .8, .2, 1);
+}
+.tile.con-foto:hover .circulo-foto { opacity: 1; transform: none; }
+.tile.con-foto:hover .tile-numero { opacity: 0; }
+
+/* Cada forma de bloque acomoda su círculo distinto, para que el mosaico no
+   se vea repetido:
+   - Películas (grande): un círculo enorme que se sale por la esquina
+     inferior derecha, con el número bien grande.
+   - Juegos (ancho): el círculo a la derecha, como un sol asomándose. */
+.tile-peliculas > .tile-circulo {
+  left: auto;
+  top: auto;
+  right: -8cqmin;
+  bottom: -8cqmin;
+  width: 78cqmin;
+  height: 78cqmin;
+  transform: none;
+}
+.tile-peliculas:hover .tile-circulo { transform: scale(1.05); }
+.tile-peliculas .tile-nombre { font-size: 44px; }
+.tile-peliculas .tile-numero { font-size: 30cqmin; }
+.tile-juegos > .tile-circulo {
+  left: auto;
+  right: 10cqmin;
+  top: 50%;
+  width: 74cqmin;
+  height: 74cqmin;
+  transform: translateY(-50%);
+}
+.tile-juegos:hover .tile-circulo { transform: translateY(-50%) scale(1.06); }
+.tile-juegos .tile-numero { font-size: 30cqmin; }
+
+/* Flechita en un círculo, arriba a la derecha: al pasar el mouse se
+   rellena y gira, invitando a abrir la categoría. */
+.tile > .tile-flecha {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  width: 32px; height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 15px;
+  transition: background-color 0.25s, color 0.25s, transform 0.3s;
+}
+.tile:hover .tile-flecha {
+  background: var(--texto-cat);
+  color: var(--color-cat);
+  transform: rotate(-45deg);
+}
+
+/* Bloque del saludo: verde oscuro + círculo lila con mi foto adentro.
+   El círculo va a la derecha y se sale un poco por abajo, como si
+   asomara del afiche. */
+.tile-saludo {
+  --color-cat: var(--verde-oscuro);
+  --texto-cat: var(--lila);
+  padding: 26px 30px;
+  justify-content: space-between;
+  cursor: default;
+}
+.saludo-textos {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 60%;
+}
+.saludo-fecha {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.saludo-titulo {
+  margin: auto 0 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(30px, 3.3vw, 46px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: #fbeaf7;
+}
+.saludo-titulo em { font-style: italic; font-weight: 400; color: var(--lila); }
+.tile > .saludo-circulo {
+  left: auto;
+  top: auto;
+  right: -6cqmin;
+  bottom: -10cqmin;
+  width: 82cqmin;
+  height: 82cqmin;
+  transform: none;
+  background: var(--lila);
+}
+/* La foto de perfil llena el círculo lila, con un aro del mismo lila. */
+.avatar-saludo {
+  width: 100%; height: 100%;
+  border: 10px solid var(--lila);
+  background: var(--lila);
+}
+.avatar-saludo .avatar-iniciales { font-size: 40cqmin; }
+
+/* ---------- DENTRO DE UNA CATEGORÍA: todo con sus colores ----------
+   abrirCategoria() (script.js) le pone al <body> la clase .en-categoria y
+   las variables --color-cat (cuadrado), --circulo-cat, --texto-cat y
+   --numero-cat de la categoría abierta. Con eso, cada categoría se siente
+   como "entrar" en su afiche: el fondo toma un tinte de su color, el
+   encabezado ES un afiche con su círculo, y botones, tarjetas, títulos y
+   estrellas usan su misma pareja de colores. */
+body.en-categoria {
+  background: color-mix(in srgb, var(--color-cat) 16%, var(--fondo));
+  transition: background-color 0.4s ease;
+}
+body.en-categoria .topbar {
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-cat) 16%, var(--fondo)) 85%, transparent);
+}
+
+/* El encabezado como afiche: bloque de color con el nombre a la izquierda
+   y, a la derecha, el círculo con la cantidad de entradas adentro. Un
+   segundo círculo más grande y tenue se asoma por detrás, de adorno. */
+.en-categoria .contenido-header {
+  position: relative;
+  overflow: hidden;
+  align-items: center;
+  min-height: 180px;
+  padding: 30px 36px;
+  border-radius: 28px;
+  background: var(--color-cat);
+  color: var(--texto-cat);
+}
+.en-categoria .contenido-header::before {
+  content: "";
+  position: absolute;
+  right: -60px;
+  top: -120px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: var(--circulo-cat);
+  opacity: 0.18;
+}
+.en-categoria .contenido-header > * { position: relative; }
+.en-categoria .contenido-header h2 { font-size: clamp(40px, 6vw, 68px); }
+.en-categoria .eyebrow { color: var(--texto-cat); opacity: 0.85; }
+.en-categoria .contador {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--circulo-cat);
+  color: var(--numero-cat);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 500;
+}
+.contador-numero {
+  font-family: var(--serif);
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* Botón principal ("+ Nueva entrada", "Guardar"): los colores del círculo. */
+.en-categoria .btn-primario {
+  background: var(--circulo-cat);
+  border-color: var(--circulo-cat);
+  color: var(--numero-cat);
+}
+.en-categoria .btn-primario:hover { filter: brightness(0.94); }
+
+/* Tarjetas, ficha y formulario: superficie con un toque del color, títulos
+   en el tono oscuro de la categoría y estrellas del color del círculo. */
+.en-categoria {
+  --superficie-cat: color-mix(in srgb, var(--color-cat) 10%, var(--superficie));
+  --amarillo-estrella: var(--circulo-cat);
+  --gris-estrella: color-mix(in srgb, var(--color-cat) 35%, var(--superficie));
+}
+.en-categoria .card { background: var(--superficie-cat); }
+.en-categoria .card-titulo { color: var(--texto-cat); }
+.en-categoria .btn:not(.btn-primario):not(.btn-eliminar):hover {
+  background: color-mix(in srgb, var(--color-cat) 25%, var(--superficie));
+}
+
+/* Tarjetas como mini-afiches: arriba un bloque del color de la categoría
+   que hace de "marco", con la portada adentro como un rectángulo de
+   esquinas redondeadas (así se ve la foto completa, sin recortarla en
+   redondo). Detrás de la foto asoma el círculo de la categoría, el mismo
+   motivo del inicio y del encabezado. Abajo, el título y los datos sobre la
+   superficie clara, centrados como el pie de un afiche. Sin foto, el
+   rectángulo queda liso, del color del círculo de la categoría. */
+.card-afiche {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--color-cat);
+}
+/* La foto llega hasta el borde de la tarjeta (sin marco). Al pasar el
+   mouse hace un zoom suave dentro de su espacio. */
+.card-afiche .portada {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+  background-color: var(--circulo-cat);
+  background-image: none;   /* sin foto: rectángulo liso (con foto, el style inline la pone) */
+  transition: transform 0.6s cubic-bezier(.2, .8, .2, 1);
+}
+.card:hover .card-afiche .portada { transform: scale(1.04); }
+.card-afiche .portada-mover { right: 10px; bottom: 10px; }
+.card-afiche .portada.modo-mover { outline-offset: -8px; }
+
+/* La parte de abajo es del color de la categoría, con todos los textos en
+   su tono oscuro. */
+.en-categoria .card {
+  background: var(--color-cat);
+  /* columna: la parte de abajo (card-info) se estira hasta el final de la
+     tarjeta aunque la de al lado sea más alta - así un círculo "en el borde
+     de abajo" queda de verdad en el borde de la tarjeta */
+  display: flex;
+  flex-direction: column;
+}
+.en-categoria .card .card-afiche { flex: none; }
+.en-categoria .card .card-info {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  text-align: center;
+  padding: 16px 18px 18px;
+  color: color-mix(in srgb, var(--texto-cat) 80%, #000);   /* un poco más oscuro: se lee mejor sobre el color */
+}
+.en-categoria .card .card-info > * { position: relative; z-index: 1; }   /* el texto siempre por encima de los círculos */
+.en-categoria .card .card-autor,
+.en-categoria .card .card-sinopsis,
+.en-categoria .card .card-fecha-vista { color: inherit; opacity: 0.9; }
+.en-categoria .card .card-sinopsis { text-align: center; }
+
+/* Intercaladas: una tarjeta sí y otra no (las pares) tiene la parte de
+   abajo clara, con los textos chicos en gris. Con 3 columnas se arma un
+   tablero de ajedrez de color y claro. */
+.en-categoria .card:nth-child(even) { background: var(--superficie-cat); }
+.en-categoria .card:nth-child(even) .card-info { color: var(--tinta-suave); }
+
+/* Círculo de adorno: solo en algunas tarjetas, uno a la vez, con su
+   centro justo sobre un borde - abajo, a un costado o en la línea de la
+   foto - o justo en una esquina, para que se vea una forma limpia, nunca
+   un pedazo raro cortado por dos lados. Se ubica por su centro (--x1,
+   --y1, en % de la parte de abajo) y su tamaño (--t1). Las combinaciones
+   se turnan con :nth-child (ver abajo). */
+.en-categoria .card .card-info::before {
+  content: "";
+  position: absolute;
+  left: var(--x1);
+  top: var(--y1);
+  width: var(--t1);
+  height: var(--t1);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--color-cat) 86%, var(--texto-cat));   /* el color de la tarjeta, un poco más oscuro */
+  opacity: 1;
+  pointer-events: none;
+  transition: transform 0.6s cubic-bezier(.2, .8, .2, 1);
+}
+/* En las crema, un crema un poco más oscuro (con un toque del color de la categoría). */
+.en-categoria .card:nth-child(even) .card-info::before { background: color-mix(in srgb, var(--color-cat) 24%, var(--superficie)); }
+.en-categoria .card:hover .card-info::before { transform: translate(-50%, -50%) scale(1.06); }
+
+/* La mitad de las tarjetas lleva círculo (el resto, --t1: 0 = sin
+   círculo). Son círculos GRANDES centrados en una esquina (se ve un cuarto
+   de círculo amplio) o en el costado izquierdo (media luna). Como el ciclo
+   es de 8 y la grilla tiene 3 columnas, van cayendo en lugares distintos. */
+.en-categoria .card { --t1: 0px; }
+.en-categoria .card:nth-child(8n+2) { --x1: 0%;   --y1: 45%;  --t1: 220px; }   /* media luna grande en el costado izquierdo */
+.en-categoria .card:nth-child(8n+4) { --x1: 0%;   --y1: 100%; --t1: 360px; }   /* esquina inferior izquierda */
+.en-categoria .card:nth-child(8n+5) { --x1: 100%; --y1: 100%; --t1: 200px; }   /* esquina inferior derecha */
+.en-categoria .card:nth-child(8n+7) { --x1: 100%; --y1: 0%;   --t1: 290px; }   /* esquina superior derecha, colgando de la foto */
+/* Estrellas del tono oscuro de la categoría, sobre su color. */
+.en-categoria .card {
+  --amarillo-estrella: var(--texto-cat);
+  --gris-estrella: color-mix(in srgb, var(--texto-cat) 25%, transparent);
+}
+
+/* ---------- GALERÍA DE UNA CATEGORÍA ---------- */
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 22px;
+  margin-top: 22px;
+}
+.card {
+  border-radius: var(--radio);
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  /* "both": se queda invisible hasta que le toque su animation-delay (lo
+     pone script.js, distinto para cada tarjeta, para que aparezcan de a una). */
+  animation: aparecer-tarjeta 0.4s ease both;
+}
+.card:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+.card.arrastrando { opacity: 0.4; }
+.card.sobre-destino { outline: 2px dashed var(--tinta); outline-offset: 4px; }
+/* Sin foto, la portada queda del color de la categoría. Con foto, script.js
+   pone background-image y background-position inline (ver estiloPortada()). */
+.portada {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background-color: var(--color-cat, #e6dbcf);
+  /* sin foto: el "afiche" de la categoría, su color con su círculo al centro */
+  background-image: radial-gradient(circle, var(--circulo-cat, #cfc3b6) 0 22%, transparent 22.4%);
+  background-size: cover;
+  touch-action: none;   /* en celular, arrastrar la foto no hace scroll */
+}
+/* Iconito para reposicionar la foto: aparece al pasar el mouse por la
+   portada (en pantallas táctiles queda visible siempre). */
+.portada-mover {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(253, 247, 234, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(31, 29, 26, 0.15);
+  opacity: 0;
+  transition: opacity 0.2s;
   touch-action: none;
 }
-/* Estas mismas reglas valen para .ficha-portada (el banner grande de la
-   ficha): usa el mismo botón/modo "mover" que las portadas de la grilla. */
 .portada:hover .portada-mover,
 .ficha-portada:hover .portada-mover { opacity: 1; }
 @media (hover: none) {
-  .portada-mover { opacity: 1; }   /* sin mouse no hay "hover": lo dejo siempre visible */
+  .portada-mover { opacity: 1; }
 }
-/* Modo mover activo (se prende/apaga clickeando el iconito): la portada se
-   puede arrastrar, marcada con un borde punteado, y el iconito queda con
-   los colores invertidos (como "apretado") para que se note que sigue prendido. */
 .portada.modo-mover,
 .ficha-portada.modo-mover {
-  outline: 3px dashed var(--tinta);
-  outline-offset: -3px;
+  outline: 2px dashed var(--superficie);
+  outline-offset: -8px;
+  cursor: grab;
 }
 .portada.modo-mover .portada-mover,
 .ficha-portada.modo-mover .portada-mover {
   opacity: 1;
   background: var(--tinta);
-  color: var(--crema);   /* el svg usa stroke="currentColor" */
+  color: var(--superficie);   /* el svg usa stroke="currentColor" */
 }
-.card-info { padding: 9px; }
-.card-titulo { font-weight: 700; font-size: 15px; margin: 0 0 4px; }
-.card-autor { font-size: 12px; font-weight: 500; margin: 0 0 4px; opacity: 0.7; }
+.card-info { padding: 14px 16px 16px; }
+.card-titulo {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin: 0 0 4px;
+}
+.card-autor { font-size: 13px; margin: 0 0 8px; color: var(--tinta-suave); }
 .card-sinopsis {
-  font-size: 12px;
-  line-height: 1.4;
-  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 10px;
+  color: var(--tinta-suave);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.card .estrellas { font-size: 16px; }
-.card-fecha-vista { font-size: 11.5px; margin: 5px 0 0; opacity: 0.65; }
-.vacio { font-size: 15px; margin-top: 14px; }
-#btn-agregar { display: block; margin: 14px 0 18px; }
+.card .estrellas { font-size: 15px; }
+.card-fecha-vista { font-size: 12px; margin: 8px 0 0; color: var(--tinta-suave); }
+.vacio { font-size: 15px; margin-top: 18px; color: var(--tinta-suave); }
 
 /* ---------- ESTRELLAS (con mitades) ---------- */
-.estrellas-cont { display: inline-flex; }
+.estrellas-cont { display: inline-flex; gap: 2px; }
 .estrella {
   position: relative;
   display: inline-block;
@@ -453,141 +831,312 @@ body {
   position: absolute; top: 0; left: 0;
   width: 1em; height: 1em;
 }
-.e-fondo svg, .e-frente svg {
-  display: block;
-  width: 1em; height: 1em;
-}
-.e-fondo { color: var(--gris-estrella); }   /* estrella "vacía" */
-.e-frente {                                  /* estrella llena, recortada por su ancho */
-  overflow: hidden;
-  color: var(--amarillo-estrella);
-}
-.editable .estrella { cursor: var(--cursor-flecha), pointer; }
-.zona {                                      /* zonas invisibles para clickear media/entera */
-  position: absolute; top: 0; height: 100%; width: 50%;
-}
+.e-fondo svg, .e-frente svg { display: block; width: 1em; height: 1em; }
+.e-fondo { color: var(--gris-estrella); }
+.e-frente { overflow: hidden; color: var(--amarillo-estrella); }
+.zona { position: absolute; top: 0; height: 100%; width: 50%; }
 .zona.izq { left: 0; }
 .zona.der { left: 50%; }
 
-/* ---------- FICHA (detalle) ---------- */
-.ficha-acciones { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
-.btn-eliminar {
-  margin-left: auto;          /* separado a la derecha del resto */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 10px;
-  color: #a32d2d;
-  border-color: #a32d2d;
-  box-shadow: 3px 3px 0 #a32d2d;
-}
-/* Portada de la ficha: banner ANCHO arriba de todo (antes era un recuadro
-   chico de 140x200 al lado del texto). aspect-ratio 3/1 = tres veces más
-   ancha que alta - si la quieres más o menos "achatada", ese es el número
-   a tocar (2/1 = más alta, 4/1 = más achatada todavía). */
-.ficha-portada {
-  position: relative;   /* para poder ubicar el iconito "mover" encima */
-  width: 100%;
-  aspect-ratio: 3 / 1;
-  margin-top: 12px;
-  border: 3px solid var(--tinta); border-radius: 6px;
-  background-color: var(--crema);
-  background-image: radial-gradient(var(--tinta) 1.1px, transparent 1.3px);
-  background-size: 5px 5px;
-  /* touch-action: none evita que, en el celular, arrastrar la foto (con el
-     modo "mover" prendido) también intente hacer scroll de la página. */
-  touch-action: none;
-}
-.ficha-datos { margin-top: 14px; }
-.ficha-titulo { margin: 0; font-size: 20px; }
-.ficha-sub { margin: 0 0 8px; font-size: 13px; }
-.rating-edit { font-size: 28px; margin-bottom: 10px; }
-.dato { margin: 3px 0; font-size: 14px; }
-.dato b { font-weight: 700; }
-.ficha-label { font-weight: 700; font-size: 13px; margin: 14px 0 3px; }
-.ficha-texto { margin: 0; font-size: 14px; line-height: 1.45; }
-
-/* El comentario va dentro de un <details>: cerrado por defecto, con flechita. */
-.ficha-comentario-desplegable { margin-top: 14px; }
-.ficha-comentario-desplegable summary {
-  cursor: var(--cursor-flecha), pointer;
-  font-weight: 700;
-  font-size: 13px;
-  list-style: none;
-}
-.ficha-comentario-desplegable summary::-webkit-details-marker { display: none; }
-.ficha-comentario-desplegable summary::before { content: "▸ "; }
-.ficha-comentario-desplegable[open] summary::before { content: "▾ "; }
-.ficha-comentario {
-  margin-top: 6px;
-  padding: 10px 0; font-size: 14px; line-height: 1.45;
+/* ---------- FICHA Y FORMULARIO: el afiche de dos columnas ----------
+   La ficha y el formulario comparten este armado (ver mostrarFicha() y
+   mostrarFormulario() en script.js): a la izquierda .af-lado, un bloque del
+   color de la categoría con la portada, las estrellas, los géneros y la
+   fecha; a la derecha .af-cuerpo, el título grande y los bloques de datos.
+   En el formulario las mismas piezas son campos escribibles, con el mismo
+   aspecto: solo se nota que se puede escribir al pasar el mouse o hacer clic. */
+.ficha-acciones { display: flex; align-items: center; gap: 10px; }
+.afiche-ficha {
+  display: grid;
+  grid-template-columns: minmax(280px, 400px) 1fr;
+  gap: 22px 36px;   /* entre filas / entre columnas */
+  align-items: stretch;   /* las dos columnas de arriba terminan a la misma altura */
+  margin-top: 20px;
 }
 
-/* ---------- BOTONES Y FORMULARIO ---------- */
-.btn-retro {
-  font-family: inherit; font-weight: 700; font-size: 14px;
-  color: var(--tinta); background: var(--crema);
-  border: 3px solid var(--tinta); border-radius: 6px;
-  padding: 6px 12px; cursor: var(--cursor-flecha), pointer;
-  box-shadow: 3px 3px 0 var(--tinta);
-  display: inline-block;   /* para que funcione igual en <button> y <label> */
-}
-.btn-retro:hover { filter: brightness(0.93); }
-.btn-retro:active { box-shadow: none; transform: translate(3px, 3px); }
-
-/* ---------- FORMULARIO: lista de propiedades (ícono + etiqueta + valor) ---------- */
-.formulario { display: flex; flex-direction: column; margin-top: 14px; }
-.propiedad {
+/* Columna izquierda: bloque de color, que se queda a la vista al bajar. */
+.af-lado {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 5px 2px;
-  border-bottom: 1px solid rgba(20, 20, 20, 0.08);
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 14px 22px;
+  border-radius: 28px;
+  background: var(--color-cat);
+  color: var(--texto-cat);
 }
-.propiedad-icono {
-  flex: none;
-  width: 18px; height: 18px;
-  margin-top: 5px;
-  display: flex; align-items: center; justify-content: center;
-  opacity: 0.65;
+/* Un círculo grande, tono sobre tono, en la esquina inferior derecha:
+   el mismo adorno de las tarjetas. */
+.af-lado::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  transform: translate(50%, 50%);
+  background: color-mix(in srgb, var(--color-cat) 86%, var(--texto-cat));
+  pointer-events: none;
 }
-.propiedad-label {
-  flex: 0 0 150px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tinta);
-  margin-top: 7px;
+.af-lado > * { position: relative; }
+.af-lado .ficha-portada {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 18px;
+  background-color: var(--circulo-cat);
+  background-size: cover;
+  touch-action: none;   /* en celular, arrastrar la foto no hace scroll */
 }
-.propiedad-valor { flex: 1; min-width: 0; }
+.af-estrellas { font-size: 30px; padding: 0 6px; --amarillo-estrella: var(--texto-cat); --gris-estrella: color-mix(in srgb, var(--texto-cat) 25%, transparent); }
+.af-generos { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px; }
+.af-fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 15px;
+}
+.af-fecha span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
 
-/* El input/textarea no tiene borde ni fondo propio: solo se nota al pasar
-   el mouse o al escribir, como en una lista de propiedades. */
-.formulario input[type="text"],
-.formulario textarea,
-.formulario select {
+/* Columna derecha */
+.af-cuerpo { min-width: 0; padding-top: 6px; display: flex; flex-direction: column; }
+/* Detalles se estira hasta el final del bloque de color de la izquierda. */
+.af-detalles { flex: 1; }
+/* Sinopsis, Comentario (y los botones del formulario): a todo el ancho,
+   debajo de las dos columnas. */
+.af-ancho { grid-column: 1 / -1; }
+.af-bloque.af-ancho { margin-top: 0; }
+.af-titulo {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(34px, 4.5vw, 54px);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--texto-cat, var(--tinta));
+}
+.af-subtitulo {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 19px;
+  color: var(--tinta-suave);
+}
+/* Cada bloque: una tarjeta suave con su título chico arriba. */
+.af-bloque {
+  margin-top: 22px;
+  padding: 18px 22px 20px;
+  border-radius: 22px;
+  background: var(--superficie-cat, var(--superficie));
+}
+.af-bloque-titulo {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--texto-cat, var(--tinta-suave));
+}
+.af-fila {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) 1fr;
+  gap: 14px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid color-mix(in srgb, var(--texto-cat, #000) 12%, transparent);
+  font-size: 15px;
+}
+.af-fila:first-of-type { border-top: none; }
+.af-etiqueta { font-size: 13px; color: color-mix(in srgb, var(--texto-cat, #555) 75%, transparent); }
+.af-valor { min-width: 0; }
+.af-texto { margin: 0; font-size: 16px; line-height: 1.65; }
+/* "Comentario": como una cita, en serif itálica, con una franja del color
+   del círculo de la categoría. */
+.af-opinion { border-left: 6px solid var(--circulo-cat, var(--linea)); }
+.af-cita { font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 1.55; }
+
+/* ---------- En el formulario: las mismas piezas, escribibles ----------
+   Los campos no tienen borde ni fondo propio, así se ven igual que en la
+   ficha; al pasar el mouse o escribir aparece un fondo suave. */
+.es-formulario input[type="text"],
+.es-formulario textarea,
+.es-formulario select {
   display: block;
   width: 100%;
-  font-family: inherit; font-size: 14px; color: var(--tinta);
-  border: none; background: transparent;
-  padding: 5px 6px; border-radius: 4px;
-  resize: vertical;
-  cursor: var(--cursor-flecha), pointer;   /* el <select> no hereda el cursor de línea 21-24 */
+  font-family: inherit;
+  color: inherit;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  resize: none;          /* sin manija: los textarea crecen solos (ver ajustarAlto() en script.js) */
+  overflow: hidden;
 }
-.formulario input[type="text"]:hover,
-.formulario textarea:hover,
-.formulario select:hover {
-  background: rgba(20, 20, 20, 0.06);
+.es-formulario input.af-titulo,
+.es-formulario input.af-subtitulo { font-family: var(--serif); width: calc(100% + 16px); }
+.es-formulario input.af-titulo { font-size: clamp(34px, 4.5vw, 54px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; color: var(--texto-cat, var(--tinta)); }
+.es-formulario input.af-subtitulo { font-size: 19px; font-style: italic; color: var(--tinta-suave); margin-top: 4px; }
+.es-formulario .af-fila input,
+.es-formulario .af-fila select { font-size: 15px; }
+.es-formulario .af-texto { font-size: 16px; width: calc(100% + 16px); }
+.es-formulario textarea.af-cita { font-family: var(--serif); font-style: italic; font-size: 18px; }
+.es-formulario input[type="text"]:hover,
+.es-formulario textarea:hover,
+.es-formulario select:hover,
+.es-formulario input[type="text"]:focus,
+.es-formulario textarea:focus,
+.es-formulario select:focus {
+  background: color-mix(in srgb, var(--texto-cat, #000) 7%, transparent);
 }
-.formulario input[type="text"]:focus,
-.formulario textarea:focus,
-.formulario select:focus {
-  background: rgba(20, 20, 20, 0.06);
-  outline-offset: -2px;   /* sin borde propio: el foco queda hacia adentro */
+.es-formulario input:focus,
+.es-formulario textarea:focus,
+.es-formulario select:focus { outline: 2px solid var(--texto-cat, var(--tinta)); outline-offset: 0; }
+.es-formulario ::placeholder { color: currentColor; opacity: 0.4; }
+
+/* Zona de la portada: clic para elegir, o soltar una imagen arrastrada. */
+.f-zona {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  border: 2px dashed color-mix(in srgb, var(--texto-cat) 35%, transparent);
+  transition: border-color 0.2s, transform 0.2s;
 }
-/* El <input type="file"> real queda oculto (pero accesible); el "botón"
-   visible es un <label for="f-archivo"> con estilo .btn-retro, y el nombre
-   del archivo lo mostramos nosotros en #f-archivo-nombre (así no aparece
-   el texto nativo del navegador tipo "Sin archivos seleccionados"). */
+.f-zona:hover, .f-zona.arrastrando-encima { border-color: var(--texto-cat); }
+.f-zona.arrastrando-encima { transform: scale(1.02); }
+.f-zona.tiene-imagen { border-style: solid; border-color: transparent; }
+.f-zona-texto {
+  font-family: var(--serif);
+  font-size: 18px;
+  text-align: center;
+  line-height: 1.3;
+  color: var(--numero-cat, var(--tinta));
+}
+.f-zona.tiene-imagen .f-zona-texto { display: none; }
+#f-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.f-portada-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px; margin-top: -6px; }
+.f-portada-info .nombre-archivo { margin: 0; font-size: 12px; color: inherit; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn-texto {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+.es-formulario .af-lado .f-link {
+  margin: 0;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--texto-cat) 10%, transparent);
+}
+.es-formulario .af-lado .f-fecha input { margin: 0; width: 100%; padding: 6px 10px; font-size: 15px; background: color-mix(in srgb, var(--texto-cat) 10%, transparent); }
+/* Cajón de géneros: en la fila se ven solo los elegidos + el botón; el
+   cajón flota ENCIMA de la página (position: absolute), así Detalles no
+   cambia de alto. Si hay muchas etiquetas, el cajón tiene su propia barra
+   para bajar (max-height + overflow). */
+.generos-fila { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.generos-fila > .etiquetas-form { padding-top: 0; }
+.sin-generos { font-size: 14px; opacity: 0.5; }
+.etiqueta-x { margin-left: 6px; font-weight: 700; opacity: 0.5; }
+.etiqueta-genero:hover .etiqueta-x { opacity: 1; }
+.btn-cajon {
+  border: 1.5px dashed color-mix(in srgb, var(--texto-cat, var(--tinta)) 40%, transparent);
+  background: none;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-cat, var(--tinta));
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.btn-cajon:hover { border-style: solid; background: color-mix(in srgb, var(--texto-cat, #000) 7%, transparent); }
+.generos-cajon {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  border-radius: 18px;
+  background: var(--superficie);
+  box-shadow: var(--sombra-alta);
+  animation: aparecer-vista 0.18s ease;
+}
+.generos-cajon[hidden] { display: none; }
+/* El campo para crear una etiqueta queda pegado abajo del cajón, a la
+   vista aunque se baje por la lista. */
+.generos-cajon .etiqueta-nueva {
+  position: sticky;
+  bottom: -16px;
+  margin: 12px -16px -16px;
+  padding: 10px 16px 14px;
+  background: var(--superficie);
+  border-top: 1px solid var(--linea);
+}
+.generos-cajon-titulo {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.f-error { margin: 14px 0 0; font-size: 13px; color: var(--rojo); }
+.f-error:empty { display: none; }
+
+/* ---------- BOTONES ---------- */
+.btn {
+  display: inline-flex;   /* funciona igual en <button> y <label> */
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--tinta);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  padding: 9px 18px;
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.05);
+  transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+}
+.btn:hover { background: #f3eadf; }
+.btn:active { transform: scale(0.97); }
+.btn-primario { background: var(--pizarra); color: var(--celeste); border-color: var(--pizarra); }
+.btn-primario:hover { background: #34515f; }
+.btn-eliminar { margin-left: auto; color: var(--rojo); }
+.btn-eliminar:hover { background: #f6dcd6; }
+#btn-agregar { margin-bottom: 4px; }
+
+/* ---------- PIEZAS COMUNES DEL FORMULARIO ---------- */
+/* El <input type="file"> real queda oculto; lo que se ve es la zona de la
+   portada, que es un <label for="f-archivo"> (ver .f-zona). */
 .input-archivo-oculto {
   position: absolute;
   width: 1px; height: 1px;
@@ -597,53 +1146,15 @@ body {
   white-space: nowrap;
   border: 0;
 }
-.nombre-archivo {
-  margin-left: 10px;
-  font-size: 13px;
-  color: var(--tinta);
-  opacity: 0.75;
-}
-/* Separación entre el botón "Elegir imagen" (+ el preview, si hay imagen
-   subida) y el input de abajo donde se pega un link - sin esto quedaban
-   pegados, porque #f-preview no ocupa ningún alto cuando está vacío
-   (todavía sin imagen elegida). */
-#f-portada {
-  margin-top: 8px;
-}
+.form-acciones { display: flex; gap: 10px; margin-top: 24px; }
 
-/* Miniatura de previsualización en el formulario, con el mismo punteado
-   semitransparente que las tarjetas y la ficha. Como una <img> no puede
-   mostrar un fondo CSS por debajo de sí misma, el punteado va en un ::after
-   aparte, posicionado justo encima gracias a "position: relative" acá y
-   "position: absolute" en el ::after. */
-.preview-imagen {
-  position: relative;
-  display: inline-block;
-  margin-top: 6px;
-}
-.preview-imagen img {
-  display: block;
-  max-width: 100px;
-  border: 2px solid var(--tinta);
-  border-radius: 5px;
-}
-.preview-imagen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 5px;
-  background-image: radial-gradient(rgba(20, 20, 20, 0.18) 1.1px, transparent 1.3px);
-  background-size: 5px 5px;
-  pointer-events: none;   /* que no bloquee ningún clic sobre la miniatura */
-}
-
-.form-acciones { display: flex; gap: 10px; margin-top: 14px; }
-
-/* ---------- MODAL DE CONFIRMACIÓN (mismo look que la ventana) ---------- */
+/* ---------- MODAL DE CONFIRMACIÓN ---------- */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(20, 20, 20, 0.45);
+  background: rgba(31, 29, 26, 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -651,36 +1162,77 @@ body {
   padding: 20px;
 }
 .modal-caja {
-  background: var(--crema);
-  border: 3px solid var(--tinta);
-  border-radius: 12px;
-  box-shadow: 8px 8px 0 var(--tinta);
-  padding: 20px 22px;
-  max-width: 340px;
+  background: var(--superficie);
+  border-radius: 22px;
+  box-shadow: var(--sombra-alta);
+  padding: 24px;
+  max-width: 360px;
   width: 100%;
+  animation: aparecer-tarjeta 0.25s ease both;
 }
-.modal-mensaje { margin: 0 0 18px; font-size: 15px; line-height: 1.45; }
+.modal-mensaje { margin: 0 0 20px; font-size: 15px; line-height: 1.5; }
 .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; }
+.modal-acciones .btn-eliminar { margin-left: 0; }
 
 /* ---------- ETIQUETAS DE GÉNERO ---------- */
-.etiquetas-form { display: flex; flex-wrap: wrap; gap: 7px; }
+.etiquetas-form { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 4px; }
 .etiqueta-genero {
   display: inline-flex;
   align-items: center;
   padding: 4px 12px;
-  border-radius: 8px;         /* más cuadrada, pero no del todo */
-  border: 2px solid var(--tinta);
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--tinta);
+  box-shadow: inset 0 0 0 1px rgba(31, 29, 26, 0.08);
 }
-.etiquetas-form .etiqueta-genero { cursor: var(--cursor-flecha), pointer; }
-.etiquetas-form .etiqueta-genero.inactiva { opacity: 0.45; }
-.etiqueta-quitar {
-  margin-left: 6px;
-  font-weight: 700;
-  opacity: 0.55;
-}
+.etiquetas-form .etiqueta-genero.inactiva { opacity: 0.4; }
+.etiqueta-quitar { margin-left: 6px; font-weight: 700; opacity: 0.5; }
 .etiqueta-quitar:hover { opacity: 1; }
 .etiqueta-nueva { display: flex; gap: 8px; margin-top: 10px; }
 .etiqueta-nueva input { flex: 1; }
+
+/* ---------- CELULAR / PANTALLAS ANGOSTAS ---------- */
+@media (max-width: 860px) {
+  .bento {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1.1fr 1.3fr repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "saludo    saludo"
+      "peliculas peliculas"
+      "series    libros"
+      "juegos    juegos"
+      "mangas    anime";
+  }
+}
+@media (max-width: 720px) {
+  .topbar-inner { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  .marca { flex: 1; text-align: left; }
+  .lista-categorias { order: 3; flex-basis: 100%; margin: 0 -16px; padding: 0 16px; }
+  .contenido { padding: 28px 16px 72px; }
+  .contenido.en-inicio { padding-top: 16px; padding-bottom: 16px; }
+  .bento { gap: 10px; min-height: 600px; }
+  .tile-peliculas .tile-nombre { font-size: 26px; }
+  .tile.tile-peliculas > .tile-circulo { right: 14px; bottom: auto; top: 50%; width: 70cqmin; height: 70cqmin; transform: translateY(-50%); }
+  .tile.tile-peliculas:hover .tile-circulo { transform: translateY(-50%) scale(1.05); }
+  .en-categoria .contenido-header { min-height: 0; padding: 22px 20px; border-radius: 22px; }
+  .en-categoria .contador { width: 92px; height: 92px; font-size: 11px; }
+  .contador-numero { font-size: 32px; }
+  .tile { padding: 14px 16px; border-radius: 18px; }
+  .tile-nombre { font-size: 20px; }
+  /* Afiches bajos: el círculo se corre a la derecha para no tapar el nombre. */
+  .tile > .tile-circulo { left: auto; right: 12px; top: 54%; width: 54cqmin; height: 54cqmin; transform: translateY(-50%); }
+  .tile[data-cat]:hover .tile-circulo { transform: translateY(-50%) scale(1.06); }
+  .tile-numero { font-size: 22cqmin; }
+  .tile > .tile-flecha { display: none; }
+  .tile-saludo { padding: 16px 18px; }
+  .saludo-titulo { font-size: 26px; }
+  .tile > .saludo-circulo { right: -8cqmin; bottom: -14cqmin; top: auto; width: 86cqmin; height: 86cqmin; transform: none; }
+  .avatar-saludo { border-width: 6px; }
+  .usuario-textos { display: none; }   /* en celular, solo la foto */
+  .usuario { padding: 3px; }
+  .afiche-ficha { grid-template-columns: 1fr; gap: 20px; }   /* una sola columna: primero el bloque de color, después los datos */
+  .af-detalles { flex: none; }
+  .af-fila { grid-template-columns: 1fr; gap: 2px; }
+  .af-bloque { padding: 16px 16px 18px; }
+}
