@@ -367,6 +367,7 @@ async function abrirCategoria(cat) {
   contenido.classList.remove("en-inicio");
   const c = categoriaPorId(cat);
   document.body.classList.add("en-categoria");
+  document.body.dataset.categoria = cat;   // para estilos propios de una categoría (ej: los libros, ver style.css)
   document.body.style.setProperty("--color-cat", c.color);
   document.body.style.setProperty("--circulo-cat", c.circulo);
   document.body.style.setProperty("--texto-cat", c.texto);
@@ -393,6 +394,7 @@ async function mostrarInicio() {
   contenido.classList.add("en-inicio");
   // Saco el "tinte" de la última categoría abierta.
   document.body.classList.remove("en-categoria");
+  delete document.body.dataset.categoria;
   ["--color-cat", "--circulo-cat", "--texto-cat", "--numero-cat"].forEach(function (v) {
     document.body.style.removeProperty(v);
   });
@@ -555,7 +557,12 @@ async function mostrarGaleria() {
       return '<div class="card" data-index="' + i + '" draggable="true" style="animation-delay:' + Math.min(i * 30, 300) + 'ms">'
         // "Afiche": un bloque del color de la categoría con la portada
         // recortada en círculo al centro (ver .card-afiche en style.css).
-        + '<div class="card-afiche"><div class="portada" draggable="false" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div></div>'
+        // Sin foto, el título va "impreso" en la portada (solo se ve en los
+        // libros, que tienen tapa vertical - ver style.css).
+        + '<div class="card-afiche"><div class="portada" draggable="false" ' + fondo + '>'
+        +   (p.portada ? '' : '<span class="portada-titulo">' + p.titulo + '</span>')
+        +   iconoMoverPortadaHTML(p)
+        + '</div></div>'
         + '<div class="card-info"><p class="card-titulo">' + p.titulo + '</p>'
         + autor + sinopsis
         + '<div class="estrellas">' + estrellasHTML(p.estrellas) + '</div>'
@@ -771,7 +778,7 @@ function mostrarFicha(i) {
     + '</div>'
     + '<div class="afiche-ficha">'
     +   '<aside class="af-lado">'
-    +     '<div class="ficha-portada" ' + fondo + '>' + iconoMoverPortadaHTML(p) + '</div>'
+    +     '<div class="ficha-portada" ' + fondo + '>' + (p.portada ? '' : '<span class="portada-titulo">' + p.titulo + '</span>') + iconoMoverPortadaHTML(p) + '</div>'
     // Estrellas de SOLO LECTURA acá: la calificación se cambia en "Editar".
     +     '<div class="af-estrellas">' + estrellasHTML(p.estrellas) + '</div>'
     +     (generos.length ? '<div class="af-generos">' + etiquetasHTML(generos) + '</div>' : '')
@@ -927,12 +934,32 @@ function mostrarFormulario(indice) {
 
   // Pegar un link: la vista previa lo muestra al tiro, y pasa a ser la
   // portada (en vez de una imagen subida antes).
+  // Además, apenas dejo de escribir, intento recortarle los bordes blancos
+  // (ver recortarBordesBlancos): si se puede, la portada pasa a ser la
+  // versión recortada; si la página de origen no lo permite, aviso.
+  let esperaLink = null;
   document.getElementById("f-portada").addEventListener("input", function () {
-    const link = this.value.trim();
+    const campo = this;
+    const link = campo.value.trim();
     portadaSubida = "";
     mostrarPreviewPortada(link);
-    document.getElementById("f-archivo-nombre").textContent = link ? "Imagen desde link" : "Sin imagen";
+    const nombre = document.getElementById("f-archivo-nombre");
+    nombre.textContent = link ? "Imagen desde link" : "Sin imagen";
     document.getElementById("f-quitar-imagen").hidden = !link;
+    clearTimeout(esperaLink);
+    if (!link) return;
+    esperaLink = setTimeout(function () {
+      recortarBordesBlancos(link).then(function (resultado) {
+        if (campo.value.trim() !== link) return;   // mientras tanto escribí otro link: lo ignoro
+        if (resultado.recortada) {
+          portadaSubida = resultado.recortada;   // guardo la versión sin bordes
+          mostrarPreviewPortada(portadaSubida);
+          nombre.textContent = "Imagen desde link (bordes blancos recortados)";
+        } else if (resultado.bloqueada) {
+          nombre.textContent = "Esta página no deja recortar su imagen: si tiene bordes blancos, descárgala y súbela";
+        }
+      });
+    }, 500);
   });
 
   // Arrastrar y soltar una imagen sobre la zona de la portada.
@@ -985,13 +1012,89 @@ function cargarImagenPortada(archivo) {
   if (!archivo || archivo.type.indexOf("image/") !== 0) return;   // solo imágenes
   const lector = new FileReader();          // el "lector de archivos" del navegador
   lector.onload = function () {             // cuando termina de leer...
-    portadaSubida = lector.result;          // guardo la imagen convertida en texto
-    mostrarPreviewPortada(portadaSubida);
-    document.getElementById("f-archivo-nombre").textContent = archivo.name;
-    document.getElementById("f-portada").value = "";   // la imagen subida manda sobre el link
-    document.getElementById("f-quitar-imagen").hidden = false;
+    // Le recorto los bordes blancos (si los tiene) antes de usarla.
+    recortarBordesBlancos(lector.result).then(function (resultado) {
+      portadaSubida = resultado.recortada || lector.result;   // la imagen convertida en texto
+      mostrarPreviewPortada(portadaSubida);
+      document.getElementById("f-archivo-nombre").textContent = archivo.name + (resultado.recortada ? " (bordes blancos recortados)" : "");
+      document.getElementById("f-portada").value = "";   // la imagen subida manda sobre el link
+      document.getElementById("f-quitar-imagen").hidden = false;
+    });
   };
   lector.readAsDataURL(archivo);            // dispara la lectura (es asíncrona)
+}
+
+// Recorta el fondo blanco (o transparente) que rodea una imagen: muchas
+// portadas de tiendas son "fotos de producto", con el libro sobre un fondo
+// blanco, y ese blanco quedaba como parte de la tapa. Dibuja la imagen en un
+// <canvas>, busca dónde empieza y termina lo que NO es blanco, y devuelve
+// esa parte como una imagen nueva (en texto base64, igual que una subida).
+// Devuelve una promesa con:
+//   { recortada: "data:image/jpeg..." }  -> había bordes y se recortaron
+//   { bloqueada: true }  -> la página de origen no deja leer su imagen
+//                           (pasa con algunos links, como los de Buscalibre)
+//   {}                   -> no tenía bordes blancos, o no cargó
+function recortarBordesBlancos(src) {
+  return new Promise(function (resolve) {
+    const img = new Image();
+    // Para links de otras páginas hay que pedir permiso para leer los
+    // píxeles; si la página no lo da, getImageData falla (ver más abajo).
+    if (src.indexOf("data:") !== 0) img.crossOrigin = "anonymous";
+    img.onerror = function () { resolve(src.indexOf("data:") !== 0 ? { bloqueada: true } : {}); };
+    img.onload = function () {
+      // Achico a máximo 1000px de lado: suficiente para una portada y así
+      // la imagen guardada no pesa de más.
+      const escala = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const ancho = Math.round(img.naturalWidth * escala);
+      const alto = Math.round(img.naturalHeight * escala);
+      const lienzo = document.createElement("canvas");
+      lienzo.width = ancho;
+      lienzo.height = alto;
+      const ctx = lienzo.getContext("2d");
+      ctx.drawImage(img, 0, 0, ancho, alto);
+      let pixeles;
+      try {
+        pixeles = ctx.getImageData(0, 0, ancho, alto).data;
+      } catch (e) {
+        resolve({ bloqueada: true });   // la página de origen no da permiso
+        return;
+      }
+      // ¿Este píxel es "fondo"? (casi blanco, o casi transparente)
+      function esFondo(i) {
+        return pixeles[i + 3] < 20 || (pixeles[i] > 232 && pixeles[i + 1] > 232 && pixeles[i + 2] > 232);
+      }
+      // Una fila/columna cuenta como "contenido" si más del 2% de sus
+      // píxeles no son fondo (así una sombrita suelta no la salva).
+      function filaTieneContenido(y) {
+        let n = 0;
+        for (let x = 0; x < ancho; x++) if (!esFondo((y * ancho + x) * 4)) n++;
+        return n > ancho * 0.02;
+      }
+      function columnaTieneContenido(x) {
+        let n = 0;
+        for (let y = 0; y < alto; y++) if (!esFondo((y * ancho + x) * 4)) n++;
+        return n > alto * 0.02;
+      }
+      let arriba = 0, abajo = alto - 1, izq = 0, der = ancho - 1;
+      while (arriba < abajo && !filaTieneContenido(arriba)) arriba++;
+      while (abajo > arriba && !filaTieneContenido(abajo)) abajo--;
+      while (izq < der && !columnaTieneContenido(izq)) izq++;
+      while (der > izq && !columnaTieneContenido(der)) der--;
+      const nuevoAncho = der - izq + 1;
+      const nuevoAlto = abajo - arriba + 1;
+      // Si casi no hay borde (menos de 2% por lado), o si el "recorte"
+      // dejaría casi nada (una imagen casi toda blanca), no toco nada.
+      const sobra = nuevoAncho < ancho * 0.98 || nuevoAlto < alto * 0.98;
+      const razonable = nuevoAncho > ancho * 0.3 && nuevoAlto > alto * 0.3;
+      if (!sobra || !razonable) { resolve({}); return; }
+      const recorte = document.createElement("canvas");
+      recorte.width = nuevoAncho;
+      recorte.height = nuevoAlto;
+      recorte.getContext("2d").drawImage(lienzo, izq, arriba, nuevoAncho, nuevoAlto, 0, 0, nuevoAncho, nuevoAlto);
+      resolve({ recortada: recorte.toDataURL("image/jpeg", 0.9) });
+    };
+    img.src = src;
+  });
 }
 
 // Junta todo lo del formulario, lo manda al backend (crear o editar según
