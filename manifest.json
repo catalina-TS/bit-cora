@@ -1,0 +1,16 @@
+{
+  "name": "bitácora",
+  "short_name": "bitácora",
+  "description": "Mi bitácora de películas, series, libros, juegos, mangas y anime.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f2ea",
+  "theme_color": "#f8f2ea",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
