@@ -166,6 +166,282 @@ function etiquetaFechaVistaDe(categoria) {
   return etiquetaFechaVista.hasOwnProperty(categoria) ? etiquetaFechaVista[categoria] : "Fecha en que la vi";
 }
 
+// ===== FECHAS: cuándo la vi / leí / jugué =====
+// - Películas (se ven en un día): UNA fecha exacta, "vista" (día, mes y
+//   año - el calendario no deja elegir menos).
+// - El resto (series, anime, libros, mangas, juegos - duran semanas o
+//   meses): "inicio" (empecé) y "fin" (terminé), con mes y año (el mes
+//   también es opcional). Con "inicio" pero sin "fin" = EN CURSO.
+// Se guardan dentro de "detalles" como texto "2026", "2026-03" o
+// "2026-03-14" (así se ordenan solas y no hubo que tocar el backend).
+// Antes la fecha era un texto libre (fecha_vista, ej: "11 de noviembre,
+// 2026"): si una entrada todavía no tiene las fechas nuevas, las saco de
+// ese texto (convertirTextoFecha) - y si no se entiende ("el verano
+// pasado"), queda el texto tal cual ("legado") hasta que la corrija.
+const categoriasDeUnDia = ["peliculas"];
+function esDeUnDia(cat) { return categoriasDeUnDia.indexOf(cat) !== -1; }
+const verboEnCurso = { libros: "Leyendo", mangas: "Leyendo", juegos: "Jugando", series: "Viendo", anime: "Viendo" };
+const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+  "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+const MESES_TEXTO = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dic: 11 };
+
+function dosCifras(n) { return (n < 10 ? "0" : "") + n; }
+
+// (año, mes 1-12 o null, día o null) -> "2026", "2026-03" o "2026-03-14".
+function armarFecha(anio, mes, dia) {
+  if (!/^\d{4}$/.test(String(anio))) return "";
+  let s = String(anio);
+  if (mes >= 1 && mes <= 12) {
+    s += "-" + dosCifras(mes);
+    if (dia >= 1 && dia <= 31) s += "-" + dosCifras(dia);
+  }
+  return s;
+}
+// "2026-03-14" -> { anio: "2026", mes: 3, dia: 14 } (mes y día pueden ser null).
+function partesFecha(valor) {
+  const m = String(valor || "").match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
+  if (!m) return { anio: "", mes: null, dia: null };
+  return { anio: m[1], mes: m[2] ? Number(m[2]) : null, dia: m[3] ? Number(m[3]) : null };
+}
+// Para leer: "14 de marzo, 2026", "marzo 2026" o "2026" (corta: "mar 2026").
+function fechaLegible(valor, corta) {
+  const f = partesFecha(valor);
+  if (!f.anio) return "";
+  if (!f.mes) return f.anio;
+  const mes = (corta ? MESES_CORTOS : MESES_LARGOS)[f.mes - 1];
+  if (f.dia && !corta) return f.dia + " de " + mes + ", " + f.anio;
+  return mes + " " + f.anio;
+}
+
+// El texto libre de antes -> fecha nueva ("" si no se entiende).
+function convertirTextoFecha(texto) {
+  const t = normalizar(texto);
+  const anio = t.match(/\b(19|20)\d{2}\b/);
+  if (!anio) return "";
+  let mes = null, dia = null;
+  const numerica = t.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](19|20)\d{2}\b/);
+  const iso = t.match(/\b(19|20)\d{2}-(\d{1,2})(?:-(\d{1,2}))?\b/);
+  const conNombre = t.match(/(?:\b(\d{1,2})\s+(?:de\s+)?)?\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\b/);
+  if (numerica) { dia = Number(numerica[1]); mes = Number(numerica[2]); }
+  else if (iso) { mes = Number(iso[2]); dia = iso[3] ? Number(iso[3]) : null; }
+  else if (conNombre) { mes = MESES_TEXTO[conNombre[2]] + 1; dia = conNombre[1] ? Number(conNombre[1]) : null; }
+  return armarFecha(anio[0], mes, dia);
+}
+
+// Las fechas de una entrada: { vista } (películas), { inicio, fin } (el
+// resto), { legado } (texto viejo que no se entendió) o {} (nada anotado).
+function fechasDe(p, cat) {
+  const d = p.detalles || {};
+  if (esDeUnDia(cat)) {
+    if (d.vista) return { vista: d.vista };
+  } else if (d.inicio || d.fin) {
+    return { inicio: d.inicio || "", fin: d.fin || "" };
+  }
+  const convertida = convertirTextoFecha(p.fechaVista);
+  if (convertida) return esDeUnDia(cat) ? { vista: convertida } : { inicio: "", fin: convertida };
+  return p.fechaVista ? { legado: p.fechaVista } : {};
+}
+// La fecha "de cuándo es" la entrada (la que cuenta en filtros y
+// estadísticas): el día que la vi, o cuándo la terminé. "" si no hay.
+function fechaFinal(p, cat) {
+  const f = fechasDe(p, cat);
+  return f.vista || f.fin || "";
+}
+function estaEnCurso(p, cat) {
+  const f = fechasDe(p, cat);
+  return Boolean(f.inicio && !f.fin);
+}
+// Para mostrar: "14 de marzo, 2026", "marzo – junio 2026", "dic 2025 –
+// feb 2026", "Leyendo desde marzo 2026"...
+function textoFechas(p, cat) {
+  const f = fechasDe(p, cat);
+  if (f.vista) return fechaLegible(f.vista);
+  if (f.legado) return f.legado;
+  if (f.inicio && f.fin) {
+    const a = partesFecha(f.inicio), b = partesFecha(f.fin);
+    if (f.inicio === f.fin || (a.anio === b.anio && a.mes === b.mes)) return fechaLegible(f.fin);
+    if (a.anio === b.anio && a.mes && b.mes) return MESES_LARGOS[a.mes - 1] + " – " + MESES_LARGOS[b.mes - 1] + " " + b.anio;
+    return fechaLegible(f.inicio, true) + " – " + fechaLegible(f.fin, true);
+  }
+  if (f.inicio) return (verboEnCurso[cat] || "En curso") + " desde " + fechaLegible(f.inicio);
+  if (f.fin) return fechaLegible(f.fin);
+  return "";
+}
+
+// Campo de fecha del formulario: un botón que muestra la fecha elegida
+// ("14 de marzo, 2026") y, al tocarlo, abre un calendario chico (ver
+// "CALENDARIO PARA ELEGIR FECHA"). El valor de verdad va en un <input
+// hidden> con el mismo id ("2026-03-14"), que es lo que lee leerCampoFecha.
+function campoFechaHTML(id, valor, conDia) {
+  return '<div class="f-fecha-campo">'
+    + '<input type="hidden" id="' + id + '" value="' + escaparHTML(valor || "") + '">'
+    + '<button type="button" class="f-fecha-boton" data-campo="' + id + '"' + (conDia ? ' data-con-dia="1"' : '') + ' aria-haspopup="dialog">'
+    +   textoBotonFecha(valor, conDia)
+    + '</button>'
+    + '</div>';
+}
+// En películas (conDia), si la fecha vieja no traía el día, lo aviso.
+function textoBotonFecha(valor, conDia) {
+  const icono = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
+  if (!valor) return icono + '<span class="f-fecha-vacia">Elegir fecha</span>';
+  const faltaDia = conDia && !partesFecha(valor).dia;
+  return icono + '<span>' + escaparHTML(fechaLegible(valor)) + '</span>'
+    + (faltaDia ? '<span class="f-fecha-falta">falta el día</span>' : '');
+}
+// Lee el valor elegido -> { valor: "2026-03" } ("" si no eligió nada).
+function leerCampoFecha(id) {
+  const el = document.getElementById(id);
+  return { valor: el ? el.value : "" };
+}
+
+// ===== CALENDARIO PARA ELEGIR FECHA =====
+// Un panelcito flotante: arriba el año con flechas ‹ ›, y los 12 meses
+// como pastillas. En películas (con día), al elegir el mes aparecen los
+// días de ese mes. Abajo: "Solo el año", "Sin día" (películas) y
+// "Borrar". Flota sobre la página (position: fixed, pegado a su botón)
+// porque la columna de color del formulario recorta lo que se sale.
+let calendario = null;   // { boton, input, conDia, anio, mes, vista: "meses" | "dias", pop }
+
+function abrirCalendario(boton) {
+  if (calendario && calendario.boton === boton) { cerrarCalendario(); return; }
+  cerrarCalendario();
+  const input = document.getElementById(boton.dataset.campo);
+  const f = partesFecha(input.value);
+  let anio = f.anio ? Number(f.anio) : null;
+  // "Terminé" vacío: parte en el año de "Empecé" (lo más probable).
+  if (!anio && input.id === "f-fin") {
+    const inicio = partesFecha(document.getElementById("f-inicio").value);
+    if (inicio.anio) anio = Number(inicio.anio);
+  }
+  const pop = document.createElement("div");
+  pop.className = "calendario";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Elegir fecha");
+  document.body.appendChild(pop);
+  calendario = {
+    boton: boton, input: input, conDia: Boolean(boton.dataset.conDia), pop: pop,
+    anio: anio || new Date().getFullYear(),
+    mes: f.mes,
+    vista: (boton.dataset.conDia && f.mes) ? "dias" : "meses"
+  };
+  boton.setAttribute("aria-expanded", "true");
+  pop.addEventListener("click", clicEnCalendario);
+  dibujarCalendario();
+}
+
+function cerrarCalendario() {
+  if (!calendario) return;
+  calendario.pop.remove();
+  calendario.boton.setAttribute("aria-expanded", "false");
+  calendario = null;
+}
+
+// Lo pone justo debajo de su botón (o arriba, si abajo no cabe).
+function ubicarCalendario() {
+  if (!calendario) return;
+  if (!document.body.contains(calendario.boton)) { cerrarCalendario(); return; }
+  const r = calendario.boton.getBoundingClientRect();
+  const alto = calendario.pop.offsetHeight, ancho = calendario.pop.offsetWidth;
+  let top = r.bottom + 6;
+  if (top + alto > window.innerHeight - 8 && r.top - alto - 6 > 8) top = r.top - alto - 6;
+  calendario.pop.style.top = top + "px";
+  calendario.pop.style.left = Math.max(8, Math.min(window.innerWidth - ancho - 8, r.left)) + "px";
+}
+
+function dibujarCalendario() {
+  const c = calendario;
+  const elegido = partesFecha(c.input.value);
+  const hoy = new Date();
+  let html;
+  if (c.vista === "meses") {
+    html = '<div class="cal-cabeza">'
+      + '<button type="button" class="cal-flecha" data-accion="anterior" aria-label="Año anterior">‹</button>'
+      + '<span class="cal-titulo">' + c.anio + '</span>'
+      + '<button type="button" class="cal-flecha" data-accion="siguiente" aria-label="Año siguiente">›</button>'
+      + '</div>'
+      + '<div class="cal-meses">' + MESES_CORTOS.map(function (m, i) {
+        const esElegido = Number(elegido.anio) === c.anio && elegido.mes === i + 1;
+        const esHoy = hoy.getFullYear() === c.anio && hoy.getMonth() === i;
+        return '<button type="button" class="cal-celda' + (esElegido ? ' elegida' : '') + (esHoy ? ' hoy' : '') + '" data-accion="mes" data-mes="' + (i + 1) + '" aria-label="' + MESES_LARGOS[i] + ' ' + c.anio + '">' + m + '</button>';
+      }).join("") + '</div>'
+      // En películas no hay "Solo el año": la fecha tiene que ser exacta.
+      + pieCalendario(c.conDia ? '' : '<button type="button" class="cal-texto" data-accion="solo-anio">Solo el año ' + c.anio + '</button>');
+  } else {
+    // Días del mes, con la semana empezando el lunes.
+    const primero = (new Date(c.anio, c.mes - 1, 1).getDay() + 6) % 7;
+    const cuantos = new Date(c.anio, c.mes, 0).getDate();
+    let dias = ["L", "M", "M", "J", "V", "S", "D"].map(function (d) { return '<span class="cal-dia-semana">' + d + '</span>'; }).join("");
+    for (let i = 0; i < primero; i++) dias += '<span></span>';
+    for (let d = 1; d <= cuantos; d++) {
+      const esElegido = Number(elegido.anio) === c.anio && elegido.mes === c.mes && elegido.dia === d;
+      const esHoy = hoy.getFullYear() === c.anio && hoy.getMonth() === c.mes - 1 && hoy.getDate() === d;
+      dias += '<button type="button" class="cal-celda cal-dia' + (esElegido ? ' elegida' : '') + (esHoy ? ' hoy' : '') + '" data-accion="dia" data-dia="' + d + '">' + d + '</button>';
+    }
+    html = '<div class="cal-cabeza">'
+      + '<button type="button" class="cal-flecha" data-accion="mes-anterior" aria-label="Mes anterior">‹</button>'
+      + '<button type="button" class="cal-titulo cal-titulo-boton" data-accion="ver-meses">' + MESES_LARGOS[c.mes - 1] + ' ' + c.anio + '</button>'
+      + '<button type="button" class="cal-flecha" data-accion="mes-siguiente" aria-label="Mes siguiente">›</button>'
+      + '</div>'
+      + '<div class="cal-dias">' + dias + '</div>'
+      + pieCalendario('');
+  }
+  c.pop.innerHTML = html;
+  ubicarCalendario();
+}
+
+// Abajo del calendario: la opción extra (si hay) y "Borrar" (si ya hay
+// una fecha elegida). Sin ninguna de las dos, no hay pie.
+function pieCalendario(extra) {
+  const borrar = calendario.input.value ? '<button type="button" class="cal-texto cal-borrar" data-accion="borrar">Borrar</button>' : '';
+  if (!extra && !borrar) return '';
+  return '<div class="cal-pie">' + (extra || '<span></span>') + borrar + '</div>';
+}
+
+function elegirFecha(valor) {
+  const c = calendario;
+  c.input.value = valor;
+  c.boton.innerHTML = textoBotonFecha(valor, c.conDia);
+  cerrarCalendario();
+  c.boton.focus();
+}
+
+function clicEnCalendario(e) {
+  // Que el clic no siga hacia el document: como el calendario se redibuja,
+  // el botón tocado ya no estaría dentro de él y se cerraría solo.
+  e.stopPropagation();
+  const b = e.target.closest("[data-accion]");
+  if (!b) return;
+  const c = calendario;
+  switch (b.dataset.accion) {
+    case "anterior": c.anio--; break;
+    case "siguiente": c.anio++; break;
+    case "mes-anterior": if (--c.mes < 1) { c.mes = 12; c.anio--; } break;
+    case "mes-siguiente": if (++c.mes > 12) { c.mes = 1; c.anio++; } break;
+    case "ver-meses": c.vista = "meses"; break;
+    case "mes":
+      c.mes = Number(b.dataset.mes);
+      if (c.conDia) { c.vista = "dias"; break; }
+      elegirFecha(armarFecha(c.anio, c.mes, null)); return;
+    case "dia": elegirFecha(armarFecha(c.anio, c.mes, Number(b.dataset.dia))); return;
+    case "solo-anio": elegirFecha(armarFecha(c.anio, null, null)); return;
+    case "borrar": elegirFecha(""); return;
+  }
+  dibujarCalendario();
+}
+
+// Abrir con el botón; cerrar tocando fuera, con Esc, o al cambiar de vista.
+document.addEventListener("click", function (e) {
+  const boton = e.target.closest(".f-fecha-boton");
+  if (boton) { abrirCalendario(boton); return; }
+  if (calendario && !calendario.pop.contains(e.target)) cerrarCalendario();
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && calendario) { const b = calendario.boton; cerrarCalendario(); b.focus(); }
+});
+window.addEventListener("scroll", ubicarCalendario, { passive: true });
+window.addEventListener("resize", ubicarCalendario);
+
 // ¿Esta categoría lleva lista de temporadas con nota? (hoy: anime)
 // ¿Esta categoría lleva un bloque de citas? (frases del libro que quiero
 // guardar). Se guardan en detalles.citas como [{ texto, pagina }, ...].
@@ -577,6 +853,7 @@ async function eliminarGenero(nombre) {
 // pasa todo en el mismo instante, el navegador no vuelve a disparar la
 // animación (la da por "ya hecha" de la vez anterior).
 function establecerGaleria(html) {
+  if (typeof cerrarCalendario === "function") cerrarCalendario();   // un calendario abierto no sobrevive al cambio de vista
   galeria.innerHTML = html;
   galeria.classList.remove("entrada-vista");
   void galeria.offsetWidth;
@@ -805,9 +1082,9 @@ async function mostrarInicio() {
 // cosas terminé mes a mes, por categoría, los géneros que más se repiten,
 // cómo pongo las estrellas y las favoritas (5 estrellas). Arriba se elige
 // el año (o "Todo").
-// Ojo: la "fecha en que la vi/leí" es texto libre - fechaDe() saca de ahí
-// el año y, si puede, el mes. Lo que no tiene año no cuenta al elegir un
-// año (se avisa cuántas son), pero sí en "Todo".
+// Cada entrada cuenta en la fecha en que la vi (películas) o la terminé
+// (el resto) - ver "FECHAS". Lo que está en curso o no tiene fecha no
+// cuenta al elegir un año (se avisa cuántas son), pero sí en "Todo".
 // Los gráficos usan UN solo color (--pizarra): los pastel de las categorías
 // son muy claros y parecidos entre sí para distinguir barras; cada
 // categoría se reconoce por su nombre (el puntito de color es adorno).
@@ -818,23 +1095,12 @@ let datosEstadisticas = [];        // [{ cat, p, fecha }] de todas las categorí
 const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
   "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const INICIALES_MES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const MESES_TEXTO = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dic: 11 };
-
-// "11 de noviembre, 2026" -> { anio: "2026", mes: 10 }; "2025" -> { anio:
-// "2025", mes: null }; también entiende 11/11/2026 y 2026-11-11. Sin año: null.
-function fechaDe(p) {
-  const t = normalizar(p.fechaVista);
-  const anio = t.match(/\b(19|20)\d{2}\b/);
-  if (!anio) return null;
-  let mes = null;
-  const numerica = t.match(/\b\d{1,2}[\/.-](\d{1,2})[\/.-](19|20)\d{2}\b/);
-  const iso = t.match(/\b(19|20)\d{2}-(\d{1,2})\b/);
-  const texto = t.match(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\b/);
-  if (numerica) mes = Number(numerica[1]) - 1;
-  else if (iso) mes = Number(iso[2]) - 1;
-  else if (texto) mes = MESES_TEXTO[texto[1]];
-  if (!(mes >= 0 && mes <= 11)) mes = null;
-  return { anio: anio[0], mes: mes };
+// { anio: "2026", mes: 2 (0-11, o null si solo tiene el año) } de la
+// fecha en que la vi / terminé, o null si no tiene (o está en curso).
+function fechaDe(p, cat) {
+  const f = partesFecha(fechaFinal(p, cat));
+  if (!f.anio) return null;
+  return { anio: f.anio, mes: f.mes ? f.mes - 1 : null };
 }
 
 // El primer número de un texto libre ("unas 40 horas" -> 40, "1.200" ->
@@ -885,7 +1151,7 @@ async function mostrarEstadisticas() {
   conteos = {};
   categorias.forEach(function (c, i) {
     conteos[c.id] = listas[i].length;
-    listas[i].forEach(function (p) { datosEstadisticas.push({ cat: c, p: p, fecha: fechaDe(p) }); });
+    listas[i].forEach(function (p) { datosEstadisticas.push({ cat: c, p: p, fecha: fechaDe(p, c.id), curso: estaEnCurso(p, c.id) }); });
   });
   construirSidebar();
   marcarCategoriaActiva();
@@ -956,7 +1222,8 @@ function dibujarEstadisticas() {
   }
   const esTodo = periodoEstadisticas === "todo";
   const lista = esTodo ? todas : todas.filter(function (e) { return e.fecha && e.fecha.anio === periodoEstadisticas; });
-  const sinAnio = todas.filter(function (e) { return !e.fecha; }).length;
+  const enCurso = todas.filter(function (e) { return e.curso; }).length;
+  const sinAnio = todas.filter(function (e) { return !e.fecha && !e.curso; }).length;
 
   // --- Encabezado: título + selector de año ---
   const pastilla = function (valor, texto) {
@@ -968,9 +1235,12 @@ function dibujarEstadisticas() {
     +   '<div><p class="est-eyebrow">Tu bitácora en números</p><h1 class="est-titulo">Estadísticas</h1></div>'
     +   '<div class="est-periodos">' + anios.slice(0, 6).map(function (a) { return pastilla(a, a); }).join("") + pastilla("todo", "Todo") + '</div>'
     + '</div>';
-  if (!esTodo && sinAnio) {
-    html += '<p class="est-nota">' + sinAnio + (sinAnio === 1 ? ' entrada no tiene' : ' entradas no tienen')
-      + ' año en su fecha, así que no ' + (sinAnio === 1 ? 'cuenta' : 'cuentan') + ' acá (sí en «Todo»).</p>';
+  if (!esTodo && (sinAnio || enCurso)) {
+    const partes = [];
+    if (enCurso) partes.push(enCurso + " en curso");
+    if (sinAnio) partes.push(sinAnio + " sin fecha");
+    html += '<p class="est-nota">' + partes.join(" y ") + ': no ' + (enCurso + sinAnio === 1 ? 'cuenta' : 'cuentan')
+      + ' en un año hasta que ' + (enCurso ? 'la termines o ' : '') + 'le pongas fecha (sí en «Todo»).</p>';
   }
 
   if (lista.length === 0) {
@@ -1017,7 +1287,7 @@ function dibujarEstadisticas() {
         tip: a + ": " + delAnio.length + (delAnio.length === 1 ? " entrada" : " entradas") + " (" + desgloseCategorias(delAnio) + ")" };
     });
     tituloTiempo = "Año a año";
-    if (sinAnio) notaTiempo = sinAnio + (sinAnio === 1 ? " entrada no tiene" : " entradas no tienen") + " año en su fecha, y no aparecen acá.";
+    if (sinAnio || enCurso) notaTiempo = [enCurso ? enCurso + " en curso" : "", sinAnio ? sinAnio + " sin fecha" : ""].filter(Boolean).join(" y ") + ": no aparecen acá.";
   }
   const tabla = '<details class="est-tabla"><summary>Ver como tabla</summary><table>'
     + '<thead><tr><th>' + (esTodo ? "Año" : "Mes") + '</th><th>Entradas</th><th>Categorías</th></tr></thead><tbody>'
@@ -1275,12 +1545,12 @@ async function mostrarGaleria() {
 // Los filtros se mantienen al entrar a una ficha y volver; se borran al
 // cambiar de categoría (ver abrirCategoria).
 function filtrosVacios() {
-  return { texto: "", genero: "", estrellas: 0, anio: "", orden: "mio" };
+  return { texto: "", genero: "", estrellas: 0, anio: "", estado: "", orden: "mio" };
 }
 let filtros = filtrosVacios();
 
 function filtrosActivos() {
-  return Boolean(filtros.texto.trim() || filtros.genero || filtros.estrellas || filtros.anio || filtros.orden !== "mio");
+  return Boolean(filtros.texto.trim() || filtros.genero || filtros.estrellas || filtros.anio || filtros.estado || filtros.orden !== "mio");
 }
 
 // Para comparar sin que importen mayúsculas ni tildes ("Pokémon" = "pokemon").
@@ -1288,11 +1558,9 @@ function normalizar(s) {
   return String(s === null || s === undefined ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-// El año de la "fecha en que la vi" (es texto libre, ej: "11 de noviembre,
-// 2026" - busco el primer número de 4 cifras que parezca un año).
+// El año en que la vi / la terminé ("" si no tiene o está en curso).
 function anioDe(p) {
-  const m = String(p.fechaVista || "").match(/\b(19|20)\d{2}\b/);
-  return m ? m[0] : "";
+  return partesFecha(fechaFinal(p, categoriaActual)).anio;
 }
 
 // Todo el texto en el que busca el buscador, de una entrada.
@@ -1320,6 +1588,8 @@ function entradasFiltradas() {
     if (filtros.genero && (p.generos || []).indexOf(filtros.genero) === -1) return;
     if (filtros.estrellas && !(p.estrellas >= filtros.estrellas)) return;
     if (filtros.anio && anioDe(p) !== filtros.anio) return;
+    if (filtros.estado === "curso" && !estaEnCurso(p, categoriaActual)) return;
+    if (filtros.estado === "terminadas" && estaEnCurso(p, categoriaActual)) return;
     lista.push({ p: p, i: i });
   });
   if (filtros.orden === "titulo") {
@@ -1379,6 +1649,14 @@ function barraFiltrosHTML() {
       + listaAnios.map(function (a) { return opcion(a, a, filtros.anio); }).join("")
       + '</select>');
   }
+  // Estado: solo en las categorías que tienen "empecé / terminé".
+  if (!esDeUnDia(categoriaActual)) {
+    html += fila("Estado", '<select id="filtro-estado" class="filtro-select">'
+      + opcion("", "Todas", filtros.estado)
+      + opcion("curso", "En curso", filtros.estado)
+      + opcion("terminadas", "Terminadas", filtros.estado)
+      + '</select>');
+  }
   html += fila("Orden", '<select id="filtro-orden" class="filtro-select">'
     + opcion("mio", "Mi orden", filtros.orden)
     + opcion("titulo", "Título (A-Z)", filtros.orden)
@@ -1413,7 +1691,7 @@ function activarBarraFiltros() {
     }
   });
   [["filtro-genero", "genero", String], ["filtro-estrellas", "estrellas", Number],
-   ["filtro-anio", "anio", String], ["filtro-orden", "orden", String]].forEach(function (f) {
+   ["filtro-anio", "anio", String], ["filtro-estado", "estado", String], ["filtro-orden", "orden", String]].forEach(function (f) {
     const el = document.getElementById(f[0]);
     if (!el) return;   // ese filtro no se dibujó (ej: ninguna entrada tiene año)
     el.addEventListener("change", function () {
@@ -1423,7 +1701,7 @@ function activarBarraFiltros() {
   });
   document.getElementById("filtro-limpiar").addEventListener("click", function () {
     filtros = filtrosVacios();
-    ["filtro-texto", "filtro-genero", "filtro-anio"].forEach(function (id) {
+    ["filtro-texto", "filtro-genero", "filtro-anio", "filtro-estado"].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
@@ -1463,7 +1741,7 @@ function dibujarTarjetas() {
   galeria.classList.toggle("con-filtros", hayFiltro);
   document.getElementById("filtro-limpiar").hidden = !hayFiltro;
   // En el botón, cuántos filtros del panel están puestos ("Filtros · 2").
-  const cuantos = [filtros.genero, filtros.estrellas, filtros.anio, filtros.orden !== "mio"].filter(Boolean).length;
+  const cuantos = [filtros.genero, filtros.estrellas, filtros.anio, filtros.estado, filtros.orden !== "mio"].filter(Boolean).length;
   document.getElementById("filtros-cuantos").textContent = cuantos ? " · " + cuantos : "";
   document.getElementById("filtros-abrir").classList.toggle("activo", cuantos > 0);
 
@@ -1494,7 +1772,11 @@ function dibujarTarjetas() {
       const valorSubtitulo = campoSubtitulo ? p.detalles[campoSubtitulo.id] : "";
       const autor = valorSubtitulo ? '<p class="card-autor">' + escaparHTML(valorSubtitulo) + '</p>' : '';
       const sinopsis = p.sinopsis ? '<p class="card-sinopsis">' + escaparHTML(p.sinopsis) + '</p>' : '';
-      const fechaVista = (p.fechaVista && etiquetaFV) ? '<p class="card-fecha-vista">' + etiquetaFV + ': ' + escaparHTML(p.fechaVista) + '</p>' : '';
+      // "Fecha en que lo leí: marzo – junio 2026", o "Leyendo desde marzo 2026" si está en curso.
+      const textoFecha = textoFechas(p, categoriaActual);
+      const fechaVista = !textoFecha ? ''
+        : estaEnCurso(p, categoriaActual) ? '<p class="card-fecha-vista en-curso">' + escaparHTML(textoFecha) + '</p>'
+        : '<p class="card-fecha-vista">' + etiquetaFV + ': ' + escaparHTML(textoFecha) + '</p>';
       // Capítulos y temporadas (si la categoría los tiene y están anotados):
       // "24 capítulos · 2 temporadas".
       const nTemporadas = (p.detalles.temporadas || []).length;
@@ -1740,8 +2022,9 @@ function mostrarFicha(i) {
   // "Fecha en que la vi/leí", con la etiqueta que le toque a esta categoría
   // (o nada, si esa categoría no la usa o no la anoté).
   const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
-  const fechaVista = (etiquetaFV && p.fechaVista)
-    ? '<p class="af-fecha"><span>' + etiquetaFV + '</span>' + escaparHTML(p.fechaVista) + '</p>'
+  const textoFecha = textoFechas(p, categoriaActual);
+  const fechaVista = textoFecha
+    ? '<p class="af-fecha"><span>' + (estaEnCurso(p, categoriaActual) ? "En curso" : etiquetaFV) + '</span>' + escaparHTML(textoFecha) + '</p>'
     : '';
   const generos = p.generos || [];
 
@@ -1860,12 +2143,20 @@ function mostrarFormulario(indice) {
     +   '</div>'
     + '</div>');
 
-  // "Fecha en que la vi/leí": con la etiqueta de esta categoría, o nada.
+  // Fechas (ver "FECHAS"): en películas, el día que la vi; en el resto,
+  // cuándo empecé y cuándo terminé. Si había un texto viejo que no se
+  // entendió, lo muestro abajo para que lo pase a los selectores.
   const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
-  const campoFechaVista = etiquetaFV
-    ? '<label class="af-fecha f-fecha"><span>' + etiquetaFV + '</span>'
-      + '<input id="f-fechaVista" type="text" autocomplete="off" placeholder="ej: 11 de noviembre, 2026" value="' + val("fechaVista") + '"></label>'
-    : '';
+  const fechasEditando = editando ? fechasDe(editando, categoriaActual) : {};
+  let campoFechaVista = esDeUnDia(categoriaActual)
+    ? '<div class="af-fecha f-fecha"><span>' + etiquetaFV + '</span>' + campoFechaHTML("f-vista", fechasEditando.vista, true) + '</div>'
+    : '<div class="af-fecha f-fecha"><span>Empecé</span>' + campoFechaHTML("f-inicio", fechasEditando.inicio, false) + '</div>'
+      + '<div class="af-fecha f-fecha"><span>Terminé</span>' + campoFechaHTML("f-fin", fechasEditando.fin, false)
+      + '<small class="f-fecha-ayuda">Sin fecha de término queda «en curso».</small></div>';
+  if (fechasEditando.legado) {
+    campoFechaVista += '<p class="f-fecha-legado">Antes decía «' + escaparHTML(fechasEditando.legado)
+      + '». Elige la fecha en el calendario (si no eliges nada, queda así).</p>';
+  }
 
   // El link de portada solo se precarga si era un link (no una imagen subida en base64).
   const linkPortada = (editando && editando.portada && editando.portada.indexOf("data:") !== 0)
@@ -2263,10 +2554,26 @@ async function guardarPeliculaDeVerdad() {
   }
   const prom = usaTemporadas(categoriaActual) ? promedioTemporadas(detallesForm.temporadas) : null;
   if (prom) estrellasFormulario = prom.estrellas;
-  // El campo "f-fechaVista" a veces ni siquiera existe en el HTML (si esta
-  // categoría tiene "null" en etiquetaFechaVista) - por eso el chequeo
-  // antes de leer su .value.
-  const elFechaVista = document.getElementById("f-fechaVista");
+  // Fechas: se leen de los selectores y se guardan en "detalles" (ver
+  // "FECHAS"). En "fecha_vista" queda además el texto para leer ("marzo –
+  // junio 2026"); si no puse ninguna fecha, se conserva el texto viejo que
+  // no se pudo entender (si había).
+  const lecturas = esDeUnDia(categoriaActual)
+    ? [["vista", leerCampoFecha("f-vista")]]
+    : [["inicio", leerCampoFecha("f-inicio")], ["fin", leerCampoFecha("f-fin")]];
+  for (const [clave, lectura] of lecturas) {
+    if (lectura.valor) detallesForm[clave] = lectura.valor;
+  }
+  // (Se comparan solo hasta donde las dos tienen dato: "2026" vs "2026-03" compara el año.)
+  const largoComun = Math.min((detallesForm.inicio || "").length, (detallesForm.fin || "").length);
+  if (detallesForm.inicio && detallesForm.fin && detallesForm.fin.slice(0, largoComun) < detallesForm.inicio.slice(0, largoComun)) {
+    document.getElementById("f-error").textContent = "«Terminé» no puede ser antes de «Empecé».";
+    return;
+  }
+  const anteriorFechas = indiceEditando !== null ? fechasDe(entradasActuales[indiceEditando], categoriaActual) : {};
+  const textoFechaGuardar = (detallesForm.vista || detallesForm.inicio || detallesForm.fin)
+    ? textoFechas({ detalles: detallesForm, fechaVista: "" }, categoriaActual)
+    : (anteriorFechas.legado || "");
 
   const entrada = {
     titulo: titulo,
@@ -2275,7 +2582,7 @@ async function guardarPeliculaDeVerdad() {
     estrellas: estrellasFormulario,     // se elige haciendo clic en las estrellas
     sinopsis: document.getElementById("f-sinopsis").value.trim(),
     comentario: document.getElementById("f-comentario").value.trim(),
-    fechaVista: elFechaVista ? elFechaVista.value.trim() : "",
+    fechaVista: textoFechaGuardar,
     orden: indiceEditando !== null ? entradasActuales[indiceEditando].orden : null,
     // Igual que "orden": si estoy editando, mantengo la posición de recorte
     // que ya tenía (no quiero que guardar el formulario descentre la foto
