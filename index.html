@@ -23,21 +23,25 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Pantalla de arranque: simula un inicio de sesión - el correo se
-       "tipea" letra por letra y la clave aparece en puntitos, con calma,
-       antes de apretar "Entrar" y abrir la página de verdad. Lo maneja
-       mostrarArranque() en script.js. Se puede saltar con un clic. -->
+  <!-- Pantalla de inicio de sesión: el correo se "tipea" solo y la clave
+       la escribo yo en cada visita (el navegador no la autocompleta); se
+       comprueba con el backend y con eso se puede editar. "Solo quiero
+       mirar" entra sin clave (solo lectura). Si recargo la página en la
+       misma pestaña, ya no la pide: la clave aparece en puntitos y entra
+       sola. Lo maneja mostrarArranque() en script.js. -->
   <div class="pantalla-arranque" id="pantalla-arranque">
-    <div class="login-caja">
+    <form class="login-caja" id="login-form" autocomplete="off">
       <!-- La foto y el saludo los llena pintarUsuario() en script.js. -->
       <div class="login-avatar" id="login-avatar"></div>
       <p class="login-titulo" id="login-titulo">Hola de nuevo</p>
-      <p class="login-sub">Inicia sesión para entrar a tu bitácora</p>
+      <p class="login-sub" id="login-sub">Inicia sesión para entrar a tu bitácora</p>
       <div class="login-campo" id="login-correo"></div>
       <div class="login-campo" id="login-clave"></div>
-      <button class="btn btn-primario login-boton" id="login-boton">Entrar</button>
-      <p class="arranque-hint">(clic para saltar)</p>
-    </div>
+      <p class="login-error" id="login-error"></p>
+      <button type="submit" class="btn btn-primario login-boton" id="login-boton">Entrar</button>
+      <button type="button" class="login-visita" id="login-visita" hidden>Solo quiero mirar →</button>
+      <p class="arranque-hint" id="arranque-hint">(clic para saltar)</p>
+    </form>
   </div>
 
   <!-- Barra superior fija: la marca (vuelve al inicio), las categorías como

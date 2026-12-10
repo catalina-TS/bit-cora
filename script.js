@@ -230,18 +230,24 @@ async function obtenerOCrearGenero(nombre) {
 // ===== CLAVE PARA EDITAR =====
 // Ver la bitácora es público, pero crear, editar o borrar exige mi clave
 // (el backend la revisa en cada POST/PUT/DELETE). La escribo una vez
-// (tocando mi usuario, arriba a la derecha) y este dispositivo la recuerda
-// en localStorage. Sin clave, la página queda en "solo lectura": no se ven
+// (al entrar, en la pantalla de inicio de sesión, o tocando mi usuario) y
+// dura SOLO esta visita: queda en sessionStorage, que sobrevive a recargar
+// la página en la misma pestaña, pero se borra al cerrarla (o al cerrar la
+// app del teléfono). Así, cada vez que abro la bitácora la vuelvo a
+// escribir yo. Sin clave, la página queda en "solo lectura": no se ven
 // los botones de Nueva entrada, Editar ni Eliminar (ver .solo-lectura en
 // style.css).
 const LLAVE_CLAVE = "bitacora-clave";
+// Antes la clave quedaba guardada para siempre (localStorage): si quedó
+// alguna de esa época, la borro.
+try { localStorage.removeItem(LLAVE_CLAVE); } catch (e) { /* nada que borrar */ }
 function leerClave() {
-  try { return localStorage.getItem(LLAVE_CLAVE) || ""; } catch (e) { return ""; }
+  try { return sessionStorage.getItem(LLAVE_CLAVE) || ""; } catch (e) { return ""; }
 }
 function guardarClave(clave) {
   try {
-    if (clave) localStorage.setItem(LLAVE_CLAVE, clave); else localStorage.removeItem(LLAVE_CLAVE);
-  } catch (e) { /* sin localStorage (modo privado): la clave dura solo esta visita */ }
+    if (clave) sessionStorage.setItem(LLAVE_CLAVE, clave); else sessionStorage.removeItem(LLAVE_CLAVE);
+  } catch (e) { /* sin sessionStorage: la clave dura hasta recargar */ }
   claveActual = clave;
   actualizarModoEdicion();
 }
@@ -250,7 +256,7 @@ function puedeEditar() { return claveActual !== ""; }
 function actualizarModoEdicion() {
   document.body.classList.toggle("solo-lectura", !puedeEditar());
   const chip = document.getElementById("usuario");
-  if (chip) chip.title = puedeEditar() ? "Editando en este dispositivo (clic para salir)" : "Clic para escribir la clave y editar";
+  if (chip) chip.title = puedeEditar() ? "Editando en esta visita (clic para salir)" : "Clic para escribir la clave y editar";
 }
 
 // Igual que fetch(), pero para lo que ESCRIBE en el backend: le agrega mi
@@ -278,6 +284,18 @@ async function fetchEscritura(url, opciones) {
   return respuesta;
 }
 
+// Le pregunta al backend si una clave es la correcta, sin guardar nada.
+// Devuelve "ok", "mala" (el backend la rechazó) o "error" (no respondió).
+async function comprobarClave(clave) {
+  try {
+    const respuesta = await fetch(API_URL + "/verificar-clave", { method: "POST", headers: { "x-clave": clave } });
+    if (respuesta.ok) return "ok";
+    return respuesta.status === 401 ? "mala" : "error";
+  } catch (e) {
+    return "error";
+  }
+}
+
 // Un aviso flotante abajo de la pantalla, que se va solo a los segundos.
 function mostrarAviso(texto) {
   let aviso = document.getElementById("aviso");
@@ -302,7 +320,7 @@ function abrirVentanaClave() {
   if (puedeEditar()) {
     overlay.innerHTML =
       '<div class="modal-caja">'
-      +   '<p class="modal-mensaje">Estás editando desde este dispositivo. ¿Quieres salir? (La bitácora se seguirá viendo, pero sin poder editarla.)</p>'
+      +   '<p class="modal-mensaje">Estás editando en esta visita. ¿Quieres salir? (La bitácora se seguirá viendo, pero sin poder editarla.)</p>'
       +   '<div class="modal-acciones">'
       +     '<button class="btn" id="clave-cancelar">Cancelar</button>'
       +     '<button class="btn btn-primario" id="clave-salir">Salir</button>'
@@ -311,8 +329,8 @@ function abrirVentanaClave() {
   } else {
     overlay.innerHTML =
       '<form class="modal-caja" id="clave-form">'
-      +   '<p class="modal-mensaje">Escribe tu clave para editar desde este dispositivo.</p>'
-      +   '<input class="clave-input" id="clave-input" type="password" autocomplete="current-password" placeholder="Clave">'
+      +   '<p class="modal-mensaje">Escribe tu clave para editar.</p>'
+      +   '<input class="clave-input" id="clave-input" type="password" autocomplete="new-password" placeholder="Clave">'
       +   '<p class="clave-error" id="clave-error"></p>'
       +   '<div class="modal-acciones">'
       +     '<button type="button" class="btn" id="clave-cancelar">Cancelar</button>'
@@ -326,7 +344,7 @@ function abrirVentanaClave() {
   overlay.querySelector("#clave-cancelar").addEventListener("click", cerrar);
   const salir = overlay.querySelector("#clave-salir");
   if (salir) {
-    salir.addEventListener("click", function () { guardarClave(""); cerrar(); mostrarAviso("Saliste: la bitácora queda en solo lectura en este dispositivo."); });
+    salir.addEventListener("click", function () { guardarClave(""); cerrar(); mostrarAviso("Saliste: la bitácora queda en solo lectura."); });
     return;
   }
   const input = overlay.querySelector("#clave-input");
@@ -340,18 +358,14 @@ function abrirVentanaClave() {
     entrar.disabled = true;
     entrar.textContent = "Comprobando...";
     error.textContent = "";
-    try {
-      const respuesta = await fetch(API_URL + "/verificar-clave", { method: "POST", headers: { "x-clave": clave } });
-      if (respuesta.ok) {
-        guardarClave(clave);
-        cerrar();
-        mostrarAviso("Listo: ya puedes editar desde este dispositivo.");
-        return;
-      }
-      error.textContent = respuesta.status === 401 ? "Esa clave no es correcta." : "El servidor respondió con un error (" + respuesta.status + ").";
-    } catch (err) {
-      error.textContent = "No me pude conectar con el servidor.";
+    const resultado = await comprobarClave(clave);
+    if (resultado === "ok") {
+      guardarClave(clave);
+      cerrar();
+      mostrarAviso("Listo: ya puedes editar.");
+      return;
     }
+    error.textContent = resultado === "mala" ? "Esa clave no es correcta." : "No me pude conectar con el servidor.";
     entrar.disabled = false;
     entrar.textContent = "Entrar";
   });
@@ -1831,13 +1845,19 @@ function confirmarPersonalizado(mensaje) {
   });
 }
 
-// ===== PANTALLA DE ARRANQUE: simulación de inicio de sesión =====
-// Se ve una vez al cargar la página: el correo se "tipea" letra por letra,
-// la clave aparece en puntitos, y recién al final se "aprieta" el botón -
-// todo con calma, no de golpe. No cierra sola hasta que "promesaDatos"
-// también haya terminado (para no revelar una ventana vacía si el backend
-// en Render está recién despertando y tarda más de lo normal) - pero se
-// puede saltar con un clic en cualquier momento, sin esperar a nada.
+// ===== PANTALLA DE ARRANQUE: inicio de sesión =====
+// Se ve una vez al cargar la página. El correo se "tipea" solo, letra por
+// letra. Después hay dos caminos:
+//   - Este dispositivo YA tiene mi clave guardada: la clave aparece en
+//     puntitos, se "aprieta" el botón solo y entra (se puede saltar con un
+//     clic en cualquier momento).
+//   - NO la tiene: el campo de la clave es de verdad. La escribo, aprieto
+//     Entrar, se comprueba con el backend y, si está bien, entra con todo
+//     para editar. "Solo quiero mirar" entra sin clave (solo lectura) - así
+//     cualquiera que abra la página igual puede ver la bitácora.
+// En los dos casos no se cierra hasta que "promesaDatos" (la carga del
+// inicio) haya terminado, para no mostrar una página vacía si el backend en
+// Render está recién despertando.
 function mostrarArranque(promesaDatos) {
   return new Promise(function (resolve) {
     const correo = USUARIO.usuario + "@bitacora.com";
@@ -1846,6 +1866,7 @@ function mostrarArranque(promesaDatos) {
     const elCorreo = document.getElementById("login-correo");
     const elClave = document.getElementById("login-clave");
     const boton = document.getElementById("login-boton");
+    const conClave = puedeEditar();   // ¿ya escribí la clave en esta visita (y recargué)?
     let terminado = false;
 
     function terminar() {
@@ -1855,7 +1876,56 @@ function mostrarArranque(promesaDatos) {
       setTimeout(function () { pantalla.remove(); }, 400);
       resolve();
     }
-    pantalla.addEventListener("click", terminar);   // saltar en cualquier momento
+    // Esperar la carga del inicio (aunque falle) y recién ahí cerrar.
+    function entrar() { promesaDatos.then(terminar, terminar); }
+
+    if (conClave) {
+      pantalla.addEventListener("click", terminar);   // saltar en cualquier momento
+    } else {
+      prepararClaveDeVerdad();
+    }
+
+    // Sin clave guardada: el campo de la clave pasa a ser un <input> de
+    // verdad, y el formulario la comprueba con el backend al apretar Entrar.
+    function prepararClaveDeVerdad() {
+      pantalla.classList.add("pide-clave");
+      document.getElementById("login-sub").textContent = "Escribe tu clave para entrar y editar";
+      document.getElementById("arranque-hint").hidden = true;
+      const visita = document.getElementById("login-visita");
+      visita.hidden = false;
+      visita.addEventListener("click", function () {
+        // Entrar sin clave: solo lectura.
+        visita.disabled = true;
+        entrar();
+      });
+      // autocomplete="new-password": le dice al navegador que NO llene una
+      // clave guardada (la quiero escribir yo cada vez).
+      elClave.innerHTML =
+        '<input type="password" id="login-clave-input" class="login-input" autocomplete="new-password" placeholder="Clave" aria-label="Clave">';
+      const input = document.getElementById("login-clave-input");
+      const error = document.getElementById("login-error");
+      document.getElementById("login-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const clave = input.value;
+        if (!clave) { input.focus(); return; }
+        boton.disabled = true;
+        boton.textContent = "Comprobando...";
+        error.textContent = "";
+        const resultado = await comprobarClave(clave);
+        if (resultado === "ok") {
+          guardarClave(clave);
+          boton.textContent = "Entrando...";
+          entrar();
+          return;
+        }
+        error.textContent = resultado === "mala"
+          ? "Esa clave no es correcta."
+          : "No me pude conectar con el servidor. Inténtalo de nuevo en un momento.";
+        boton.disabled = false;
+        boton.textContent = "Entrar";
+        input.select();
+      });
+    }
 
     // Paso 1: el correo, una letra a la vez, con calma (55ms entre letras -
     // más lento se siente pesado, más rápido ya no se lee como "tipeado").
@@ -1863,7 +1933,11 @@ function mostrarArranque(promesaDatos) {
     function tipearCorreo() {
       if (i >= correo.length) {
         elCorreo.classList.remove("activo");
-        setTimeout(tipearClave, 300);   // pausa antes de pasar al siguiente campo
+        if (conClave) {
+          setTimeout(tipearClave, 300);   // pausa antes de pasar al siguiente campo
+        } else {
+          document.getElementById("login-clave-input").focus();   // ahora me toca escribir a mí
+        }
         return;
       }
       elCorreo.textContent += correo[i];
@@ -1895,11 +1969,7 @@ function mostrarArranque(promesaDatos) {
     // lo estén antes de abrir la página de verdad.
     function presionarBoton() {
       boton.classList.add("presionado");
-      setTimeout(function () {
-        // terminar también si la carga FALLA: si no, el login quedaba
-        // tapando la página para siempre (ahí abajo ya está el mensaje de error).
-        promesaDatos.then(terminar, terminar);
-      }, 250);
+      setTimeout(entrar, 250);
     }
 
     elCorreo.classList.add("activo");
@@ -1913,7 +1983,7 @@ function mostrarArranque(promesaDatos) {
 // que los use (si no, generosDisponibles estaría vacío la primera vez).
 async function iniciar() {
   pintarUsuario();
-  actualizarModoEdicion();   // con o sin clave guardada en este dispositivo
+  actualizarModoEdicion();   // con o sin clave escrita en esta visita
   document.getElementById("usuario").addEventListener("click", abrirVentanaClave);
   construirSidebar();   // primer dibujo, con los conteos en 0 - se actualizan solos en mostrarInicio
   document.getElementById("ir-inicio").addEventListener("click", mostrarInicio);
