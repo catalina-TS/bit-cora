@@ -125,9 +125,9 @@ const camposExtra = {
   // Las estrellas de la entrada son el PROMEDIO de esas notas (ver
   // promedioTemporadas). Se dibuja aparte en la ficha y el formulario.
   // Series: como anime (temporadas con nota y promedio), pero con los datos
-  // de una serie "normal": quién la dirigió, dónde se emite y de qué país es.
+  // de una serie "normal": quién la creó, dónde se emite y de qué país es.
   series: [
-    { id: "creador", etiqueta: "Directora/o" },   // la clave sigue siendo "creador" (así se llamaba antes)
+    { id: "creador", etiqueta: "Creadora/o" },   // la clave sigue siendo "creador" (así se llamaba antes): lo ya anotado no se pierde
     { id: "plataforma", etiqueta: "Plataforma / canal" },
     { id: "pais", etiqueta: "País" },
     { id: "emision", etiqueta: "Fecha de emisión" },
