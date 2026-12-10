@@ -259,18 +259,20 @@ body {
 .avatar-grande .avatar-iniciales { font-size: 34px; }
 
 /* Las categorías como "pastillas". Cada <li> trae sus colores inline (lo
-   pone construirSidebar() en script.js). */
+   pone construirSidebar() en script.js). Si no caben en una fila, pasan a
+   la siguiente (flex-wrap) - antes la fila se desplazaba hacia el lado,
+   pero en el computador no había cómo desplazarla y las últimas quedaban
+   escondidas. */
 .lista-categorias {
   flex: 1;
+  min-width: 0;
   list-style: none;
   margin: 0;
   padding: 2px;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.lista-categorias::-webkit-scrollbar { display: none; }
 .cat-item {
   flex: none;
   display: flex;
@@ -1735,7 +1737,248 @@ body:not(.solo-lectura) .grid-cards .card {
   border-radius: 12px 3px 3px 12px;
 }
 
+/* ---------- ESTADÍSTICAS (#estadisticas, ver mostrarEstadisticas() en script.js) ----------
+   Arriba un bloque verde oscuro + lila (la pareja del saludo) con el título
+   y el selector de año; después cuatro cifras grandes, cada una dentro de
+   un círculo, con las parejas de color de la página; y abajo los gráficos
+   en tarjetas claras. Los gráficos usan un solo color (pizarra): marcas
+   finas, punta redondeada, base recta y líneas de fondo muy suaves. */
+.contenido.en-estadisticas .contenido-header { display: none; }
+.cat-estadisticas { margin-left: 6px; }
+.estadisticas { display: flex; flex-direction: column; gap: 14px; }
+.est-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 28px 30px;
+  border-radius: 22px;
+  background: var(--verde-oscuro);
+  color: var(--lila);
+  animation: aparecer-tarjeta 0.5s ease both;
+}
+.est-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.est-titulo {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(36px, 5vw, 52px);
+  letter-spacing: -0.025em;
+  line-height: 1;
+  color: #fbeaf7;
+}
+.est-periodos { display: flex; flex-wrap: wrap; gap: 6px; }
+.est-periodo {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lila) 50%, transparent);
+  background: none;
+  color: var(--lila);
+  transition: background-color 0.2s;
+}
+.est-periodo:hover { background: color-mix(in srgb, var(--lila) 15%, transparent); }
+.est-periodo.activo { background: var(--lila); border-color: var(--lila); color: var(--verde-oscuro); }
+.est-nota { margin: 0; font-size: 13px; color: var(--tinta-suave); }
+
+/* Cifras grandes */
+.est-cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.est-cifra {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--fondo-cifra);
+  color: var(--texto-cifra);
+  animation: aparecer-tarjeta 0.5s ease both;
+}
+.est-cifra:nth-child(2) { animation-delay: 60ms; }
+.est-cifra:nth-child(3) { animation-delay: 120ms; }
+.est-cifra:nth-child(4) { animation-delay: 180ms; }
+.est-cifra-circulo {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: var(--circulo-cifra);
+  color: var(--numero-cifra);
+  font-family: var(--serif);
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+.est-cifra-etiqueta { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.cifra-entradas  { --fondo-cifra: var(--pizarra); --circulo-cifra: var(--celeste); --numero-cifra: var(--pizarra); --texto-cifra: var(--celeste); }
+.cifra-estrellas { --fondo-cifra: #d9694a; --circulo-cifra: #6b1b3b; --numero-cifra: #f7cdb8; --texto-cifra: #4a1226; }
+.cifra-paginas   { --fondo-cifra: #e8b4cb; --circulo-cifra: #f9dc8a; --numero-cifra: #6b1b3b; --texto-cifra: #6b1b3b; }
+.cifra-horas     { --fondo-cifra: #8fa0ee; --circulo-cifra: #f5be7a; --numero-cifra: #1d2547; --texto-cifra: #1d2547; }
+
+/* Tarjetas de gráficos */
+.est-grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.est-panel {
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  animation: aparecer-tarjeta 0.5s ease both;
+}
+.est-panel-ancho { grid-column: 1 / -1; }
+.est-panel-titulo {
+  margin: 0 0 18px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+.est-panel-titulo span { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--terracota); margin-left: 4px; }
+.est-panel .vacio { margin: 0; }
+.est-panel .est-nota { margin-top: 12px; }
+
+/* Columnas */
+.est-columnas { display: flex; align-items: stretch; gap: 4px; }
+.est-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  cursor: default;
+}
+.est-col:hover .est-col-area, .est-col:focus-visible .est-col-area { background: var(--hover); }
+.est-col:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.est-col-area {
+  width: 100%;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--linea);
+  border-radius: 6px 6px 0 0;
+  transition: background-color 0.15s;
+}
+.est-col-barra {
+  width: min(24px, 70%);
+  min-height: 3px;
+  background: var(--pizarra);
+  border-radius: 4px 4px 0 0;
+}
+.est-col-valor { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--tinta); }
+.est-col-etiqueta { font-size: 12px; color: var(--tinta-suave); white-space: nowrap; }
+
+/* Barras horizontales */
+.est-barras { display: flex; flex-direction: column; gap: 10px; }
+.est-fila { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; align-items: center; gap: 12px; }
+.est-fila-nombre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.est-punto { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; }
+.est-fila-pista { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.est-fila-barra { height: 12px; min-width: 3px; background: var(--pizarra); border-radius: 0 4px 4px 0; }
+.est-fila-valor { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.est-fila-extra { font-size: 13px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.est-sin { opacity: 0.6; }
+
+/* Tabla (para leer los números exactos) */
+.est-tabla { margin-top: 14px; font-size: 13px; }
+.est-tabla summary { color: var(--tinta-suave); font-weight: 600; cursor: pointer; }
+.est-tabla table { margin-top: 10px; border-collapse: collapse; width: 100%; max-width: 560px; }
+.est-tabla th, .est-tabla td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--linea); }
+.est-tabla th { font-weight: 600; color: var(--tinta-suave); }
+.est-tabla td:nth-child(2) { font-variant-numeric: tabular-nums; }
+
+/* Globito de las columnas */
+.est-globo {
+  position: fixed;
+  z-index: 60;
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tinta);
+  color: var(--superficie);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: var(--sombra-alta);
+}
+
+/* Favoritas: tapitas en fila */
+.est-favoritas { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; }
+.est-favorita {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--tinta);
+}
+.est-favorita-portada {
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background-color: var(--color-cat);
+  background-size: cover;
+  color: var(--texto-cat);
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.1;
+  box-shadow: var(--sombra);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.est-favorita:hover .est-favorita-portada { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+.est-favorita-titulo { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.est-favorita-cat { font-size: 12px; color: var(--tinta-suave); }
+
+@media (max-width: 860px) {
+  .est-cifras { grid-template-columns: 1fr 1fr; }
+  .est-grilla { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .est-cabecera { padding: 22px 20px; }
+  .est-cifra { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+  .est-cifra-circulo { width: 76px; height: 76px; font-size: 24px; }
+  .est-panel { padding: 18px 16px; }
+  .est-col-etiqueta { font-size: 10px; }
+  .est-favoritas { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+}
+
 /* ---------- CELULAR / PANTALLAS ANGOSTAS ---------- */
+/* Cuando las pastillas ya no caben entre la marca y mi usuario, bajan a su
+   propia fila, a todo el ancho (así ocupan una o dos filas, no tres). */
+@media (max-width: 1180px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 10px; }
+  .marca { flex: 1; text-align: left; }
+  .lista-categorias { order: 3; flex-basis: 100%; }
+}
 @media (max-width: 860px) {
   .bento {
     grid-template-columns: 1fr 1fr;
@@ -1751,7 +1994,9 @@ body:not(.solo-lectura) .grid-cards .card {
 @media (max-width: 720px) {
   .topbar-inner { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
   .marca { flex: 1; text-align: left; }
-  .lista-categorias { order: 3; flex-basis: 100%; margin: 0 -16px; padding: 0 16px; }
+  .lista-categorias { order: 3; flex-basis: 100%; gap: 2px; }
+  /* Pastillas un poco más chicas, para que quepan en menos filas. */
+  .cat-item { padding: 6px 10px; gap: 6px; font-size: 13px; }
   .contenido { padding: 28px 16px 72px; }
   .contenido.en-inicio { padding-top: 16px; padding-bottom: 16px; }
   .bento { gap: 10px; min-height: 600px; }

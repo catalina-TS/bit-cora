@@ -445,11 +445,15 @@ function construirSidebar() {
         + '<span class="cat-nombre">' + titulos[c.id] + '</span>'
         + '<span class="cat-conteo">' + cantidad + '</span>'
         + '</li>';
-    }).join("");
+    }).join("")
+    // Las estadísticas van al final, con la pareja verde oscuro + lila.
+    + '<li class="cat-item cat-estadisticas" data-cat="estadisticas" style="--color-cat:var(--verde-oscuro);--texto-cat:var(--lila)">Estadísticas</li>';
 
   listaCategorias.querySelectorAll(".cat-item").forEach(function (li) {
     li.addEventListener("click", function () {
-      if (li.dataset.cat === "inicio") mostrarInicio(); else abrirCategoria(li.dataset.cat);
+      if (li.dataset.cat === "inicio") mostrarInicio();
+      else if (li.dataset.cat === "estadisticas") mostrarEstadisticas();
+      else abrirCategoria(li.dataset.cat);
     });
   });
 }
@@ -458,7 +462,7 @@ function construirSidebar() {
 // las demás. Sin categoría abierta (categoriaActual = null) es el inicio.
 function marcarCategoriaActiva() {
   listaCategorias.querySelectorAll(".cat-item").forEach(function (li) {
-    li.classList.toggle("activa", li.dataset.cat === (categoriaActual || "inicio"));
+    li.classList.toggle("activa", li.dataset.cat === (categoriaActual || vistaEspecial || "inicio"));
   });
 }
 
@@ -628,6 +632,7 @@ function volverAGaleria() {
 async function irARuta(ruta) {
   const partes = ruta.split("/");
   const cat = partes[0];
+  if (cat === "estadisticas") return mostrarEstadisticas();
   if (!cat || !categoriaPorId(cat)) {
     if (ruta) marcarRuta("", { reemplazar: true });   // ruta rara: al inicio
     return mostrarInicio();
@@ -690,6 +695,8 @@ function cerrarVentanasAbiertas() {
 // formulario (ver "DENTRO DE UNA CATEGORÍA" en style.css).
 function entrarACategoria(cat) {
   categoriaActual = cat;
+  vistaEspecial = null;
+  contenido.classList.remove("en-estadisticas");
   marcarCategoriaActiva();
   contenido.classList.remove("en-inicio");
   const c = categoriaPorId(cat);
@@ -723,15 +730,12 @@ async function abrirCategoria(cat) {
 async function mostrarInicio() {
   marcarRuta("");
   categoriaActual = null;
+  vistaEspecial = null;
   portadaEnModoMover = null;
   marcarCategoriaActiva();
+  contenido.classList.remove("en-estadisticas");
   contenido.classList.add("en-inicio");
-  // Saco el "tinte" de la última categoría abierta.
-  document.body.classList.remove("en-categoria");
-  delete document.body.dataset.categoria;
-  ["--color-cat", "--circulo-cat", "--texto-cat", "--numero-cat"].forEach(function (v) {
-    document.body.style.removeProperty(v);
-  });
+  quitarTinte();   // saco el "tinte" de la última categoría abierta
   window.scrollTo(0, 0);
   galeria.innerHTML = '<p class="vacio">Cargando...</p>';
 
@@ -743,11 +747,11 @@ async function mostrarInicio() {
         .then(function (filas) { return filas.map(adaptarEntrada); });
     }));
   } catch (e) {
-    if (categoriaActual === null) mostrarErrorCarga(mostrarInicio);
+    if (categoriaActual === null && vistaEspecial === null) mostrarErrorCarga(mostrarInicio);
     return;
   }
-  // Si mientras cargaba se abrió una categoría, no piso esa vista.
-  if (categoriaActual !== null) return;
+  // Si mientras cargaba se abrió una categoría (o las estadísticas), no piso esa vista.
+  if (categoriaActual !== null || vistaEspecial !== null) return;
 
   // De paso actualizo los numeritos de la barra superior con lo que ya traje.
   const porCategoria = {};
@@ -794,6 +798,346 @@ async function mostrarInicio() {
 
   establecerGaleria(html);
 }
+
+// ===== ESTADÍSTICAS =====
+// Una vista aparte (pestaña "Estadísticas" en la barra de arriba, ruta
+// #estadisticas) con números de toda la bitácora: cifras grandes, cuántas
+// cosas terminé mes a mes, por categoría, los géneros que más se repiten,
+// cómo pongo las estrellas y las favoritas (5 estrellas). Arriba se elige
+// el año (o "Todo").
+// Ojo: la "fecha en que la vi/leí" es texto libre - fechaDe() saca de ahí
+// el año y, si puede, el mes. Lo que no tiene año no cuenta al elegir un
+// año (se avisa cuántas son), pero sí en "Todo".
+// Los gráficos usan UN solo color (--pizarra): los pastel de las categorías
+// son muy claros y parecidos entre sí para distinguir barras; cada
+// categoría se reconoce por su nombre (el puntito de color es adorno).
+let vistaEspecial = null;          // "estadisticas" mientras esa vista está abierta
+let periodoEstadisticas = null;    // año elegido ("2026") o "todo"
+let datosEstadisticas = [];        // [{ cat, p, fecha }] de todas las categorías
+
+const NOMBRES_MES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
+  "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const INICIALES_MES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MESES_TEXTO = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dic: 11 };
+
+// "11 de noviembre, 2026" -> { anio: "2026", mes: 10 }; "2025" -> { anio:
+// "2025", mes: null }; también entiende 11/11/2026 y 2026-11-11. Sin año: null.
+function fechaDe(p) {
+  const t = normalizar(p.fechaVista);
+  const anio = t.match(/\b(19|20)\d{2}\b/);
+  if (!anio) return null;
+  let mes = null;
+  const numerica = t.match(/\b\d{1,2}[\/.-](\d{1,2})[\/.-](19|20)\d{2}\b/);
+  const iso = t.match(/\b(19|20)\d{2}-(\d{1,2})\b/);
+  const texto = t.match(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\b/);
+  if (numerica) mes = Number(numerica[1]) - 1;
+  else if (iso) mes = Number(iso[2]) - 1;
+  else if (texto) mes = MESES_TEXTO[texto[1]];
+  if (!(mes >= 0 && mes <= 11)) mes = null;
+  return { anio: anio[0], mes: mes };
+}
+
+// El primer número de un texto libre ("unas 40 horas" -> 40, "1.200" ->
+// 1200, "12,5" -> 12.5). Sin número: 0.
+function numeroDe(s) {
+  const t = String(s || "").replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2").replace(",", ".");
+  const m = t.match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : 0;
+}
+function formatoEntero(n) { return Math.round(n).toLocaleString("es-CL"); }
+function formatoDecimal(n) { return n.toFixed(1).replace(".", ","); }
+
+// Saca el "tinte" de la última categoría abierta (lo usan el inicio y las estadísticas).
+function quitarTinte() {
+  document.body.classList.remove("en-categoria");
+  delete document.body.dataset.categoria;
+  ["--color-cat", "--circulo-cat", "--texto-cat", "--numero-cat"].forEach(function (v) {
+    document.body.style.removeProperty(v);
+  });
+}
+
+async function mostrarEstadisticas() {
+  marcarRuta("estadisticas");
+  categoriaActual = null;
+  vistaEspecial = "estadisticas";
+  portadaEnModoMover = null;
+  marcarCategoriaActiva();
+  contenido.classList.remove("en-inicio");
+  contenido.classList.add("en-estadisticas");
+  quitarTinte();
+  window.scrollTo(0, 0);
+  galeria.innerHTML = '<p class="vacio">Cargando...</p>';
+
+  let listas;
+  try {
+    listas = await Promise.all(categorias.map(function (c) {
+      return fetch(API_URL + "/entradas/" + c.id)
+        .then(function (r) { if (!r.ok) throw new Error("Error " + r.status); return r.json(); })
+        .then(function (filas) { return filas.map(adaptarEntrada); });
+    }));
+  } catch (e) {
+    if (vistaEspecial === "estadisticas") mostrarErrorCarga(mostrarEstadisticas);
+    return;
+  }
+  if (vistaEspecial !== "estadisticas") return;   // mientras cargaba me fui a otra parte
+
+  datosEstadisticas = [];
+  conteos = {};
+  categorias.forEach(function (c, i) {
+    conteos[c.id] = listas[i].length;
+    listas[i].forEach(function (p) { datosEstadisticas.push({ cat: c, p: p, fecha: fechaDe(p) }); });
+  });
+  construirSidebar();
+  marcarCategoriaActiva();
+  dibujarEstadisticas();
+}
+
+// Columnas verticales (mes a mes, años, estrellas). "columnas" es una lista
+// de { etiqueta, valor, tip }; el número solo va arriba de la más alta (el
+// resto está en el globito al pasar el mouse o tocar, y en la tabla).
+function columnasHTML(columnas, nombre) {
+  const max = Math.max.apply(null, columnas.map(function (c) { return c.valor; }).concat([1]));
+  let marcadaMax = false;
+  return '<div class="est-columnas" role="img" aria-label="' + escaparHTML(nombre) + '">'
+    + columnas.map(function (c) {
+      const esMax = c.valor === max && c.valor > 0 && !marcadaMax;
+      if (esMax) marcadaMax = true;
+      return '<div class="est-col" tabindex="0" data-tip="' + escaparHTML(c.tip) + '" aria-label="' + escaparHTML(c.tip) + '">'
+        + '<div class="est-col-area">'
+        +   (esMax ? '<span class="est-col-valor">' + c.valor + '</span>' : '')
+        +   (c.valor > 0 ? '<span class="est-col-barra" style="height:' + (c.valor / max * 100) + '%"></span>' : '')
+        + '</div>'
+        + '<span class="est-col-etiqueta">' + escaparHTML(c.etiqueta) + '</span>'
+        + '</div>';
+    }).join("")
+    + '</div>';
+}
+
+// Barras horizontales con el nombre a la izquierda y el número en la punta.
+// "filas": { nombre (HTML), valor, extra (HTML opcional, a la derecha) }.
+function barrasHTML(filas) {
+  const max = Math.max.apply(null, filas.map(function (f) { return f.valor; }).concat([1]));
+  return '<div class="est-barras">' + filas.map(function (f) {
+    return '<div class="est-fila">'
+      + '<span class="est-fila-nombre">' + f.nombre + '</span>'
+      + '<span class="est-fila-pista">'
+      +   (f.valor > 0 ? '<span class="est-fila-barra" style="width:' + (f.valor / max * 100) + '%"></span>' : '')
+      +   '<span class="est-fila-valor">' + f.valor + '</span>'
+      + '</span>'
+      + (f.extra !== undefined ? '<span class="est-fila-extra">' + f.extra + '</span>' : '')
+      + '</div>';
+  }).join("") + '</div>';
+}
+
+function promedioEstrellas(lista) {
+  const conNota = lista.filter(function (e) { return e.p.estrellas > 0; });
+  if (!conNota.length) return null;
+  return conNota.reduce(function (s, e) { return s + e.p.estrellas; }, 0) / conNota.length;
+}
+
+// "Películas 2 · Libros 3": de qué categorías es un grupo de entradas.
+function desgloseCategorias(lista) {
+  return categorias.map(function (c) {
+    const n = lista.filter(function (e) { return e.cat.id === c.id; }).length;
+    return n ? c.nombre + " " + n : "";
+  }).filter(Boolean).join(" · ");
+}
+
+function dibujarEstadisticas() {
+  const todas = datosEstadisticas;
+  // Años que aparecen, del más nuevo al más viejo.
+  const anios = [];
+  todas.forEach(function (e) { if (e.fecha && anios.indexOf(e.fecha.anio) === -1) anios.push(e.fecha.anio); });
+  anios.sort().reverse();
+  // Por defecto, el año actual (si ya hay algo anotado en él); si no, todo.
+  if (periodoEstadisticas === null || (periodoEstadisticas !== "todo" && anios.indexOf(periodoEstadisticas) === -1)) {
+    const actual = String(new Date().getFullYear());
+    periodoEstadisticas = anios.indexOf(actual) !== -1 ? actual : "todo";
+  }
+  const esTodo = periodoEstadisticas === "todo";
+  const lista = esTodo ? todas : todas.filter(function (e) { return e.fecha && e.fecha.anio === periodoEstadisticas; });
+  const sinAnio = todas.filter(function (e) { return !e.fecha; }).length;
+
+  // --- Encabezado: título + selector de año ---
+  const pastilla = function (valor, texto) {
+    return '<button type="button" class="est-periodo' + (periodoEstadisticas === valor ? ' activo' : '') + '" data-periodo="' + valor + '"'
+      + (periodoEstadisticas === valor ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + texto + '</button>';
+  };
+  let html = '<section class="estadisticas">'
+    + '<div class="est-cabecera">'
+    +   '<div><p class="est-eyebrow">Tu bitácora en números</p><h1 class="est-titulo">Estadísticas</h1></div>'
+    +   '<div class="est-periodos">' + anios.slice(0, 6).map(function (a) { return pastilla(a, a); }).join("") + pastilla("todo", "Todo") + '</div>'
+    + '</div>';
+  if (!esTodo && sinAnio) {
+    html += '<p class="est-nota">' + sinAnio + (sinAnio === 1 ? ' entrada no tiene' : ' entradas no tienen')
+      + ' año en su fecha, así que no ' + (sinAnio === 1 ? 'cuenta' : 'cuentan') + ' acá (sí en «Todo»).</p>';
+  }
+
+  if (lista.length === 0) {
+    html += '<p class="vacio">No hay nada anotado ' + (esTodo ? 'todavía' : 'en ' + periodoEstadisticas) + '.</p></section>';
+    establecerGaleria(html);
+    activarEstadisticas();
+    return;
+  }
+
+  // --- Cifras grandes ---
+  const prom = promedioEstrellas(lista);
+  const paginas = lista.filter(function (e) { return e.cat.id === "libros"; })
+    .reduce(function (s, e) { return s + numeroDe(e.p.detalles.paginas); }, 0);
+  const horas = lista.filter(function (e) { return e.cat.id === "juegos"; })
+    .reduce(function (s, e) { return s + numeroDe(e.p.detalles.horas); }, 0);
+  const cifra = function (clase, valor, etiqueta) {
+    return '<div class="est-cifra ' + clase + '"><span class="est-cifra-circulo">' + valor + '</span>'
+      + '<span class="est-cifra-etiqueta">' + etiqueta + '</span></div>';
+  };
+  html += '<div class="est-cifras">'
+    + cifra("cifra-entradas", formatoEntero(lista.length), lista.length === 1 ? "entrada" : "entradas")
+    + cifra("cifra-estrellas", prom === null ? "—" : formatoDecimal(prom), "estrellas en promedio")
+    + cifra("cifra-paginas", formatoEntero(paginas), "páginas leídas")
+    + cifra("cifra-horas", formatoEntero(horas), "horas jugadas")
+    + '</div>';
+
+  // --- Mes a mes (un año) o año a año (todo) ---
+  let columnas, tituloTiempo, notaTiempo = "";
+  if (!esTodo) {
+    columnas = NOMBRES_MES.map(function (nombre, m) {
+      const delMes = lista.filter(function (e) { return e.fecha.mes === m; });
+      return { etiqueta: INICIALES_MES[m], valor: delMes.length, nombre: nombre,
+        tip: nombre + " " + periodoEstadisticas + ": " + delMes.length + (delMes.length === 1 ? " entrada" : " entradas")
+          + (delMes.length ? " (" + desgloseCategorias(delMes) + ")" : "") };
+    });
+    tituloTiempo = "Mes a mes";
+    const sinMes = lista.filter(function (e) { return e.fecha.mes === null; }).length;
+    if (sinMes) notaTiempo = sinMes + (sinMes === 1 ? " entrada tiene" : " entradas tienen") + " el año pero no el mes, y no aparecen acá.";
+  } else {
+    const aniosAsc = anios.slice().reverse();
+    columnas = aniosAsc.map(function (a) {
+      const delAnio = lista.filter(function (e) { return e.fecha && e.fecha.anio === a; });
+      return { etiqueta: a, valor: delAnio.length, nombre: a,
+        tip: a + ": " + delAnio.length + (delAnio.length === 1 ? " entrada" : " entradas") + " (" + desgloseCategorias(delAnio) + ")" };
+    });
+    tituloTiempo = "Año a año";
+    if (sinAnio) notaTiempo = sinAnio + (sinAnio === 1 ? " entrada no tiene" : " entradas no tienen") + " año en su fecha, y no aparecen acá.";
+  }
+  const tabla = '<details class="est-tabla"><summary>Ver como tabla</summary><table>'
+    + '<thead><tr><th>' + (esTodo ? "Año" : "Mes") + '</th><th>Entradas</th><th>Categorías</th></tr></thead><tbody>'
+    + columnas.map(function (c) {
+      const tip = c.tip.match(/\((.*)\)$/);
+      return '<tr><td>' + escaparHTML(c.nombre) + '</td><td>' + c.valor + '</td><td>' + escaparHTML(tip ? tip[1] : "") + '</td></tr>';
+    }).join("") + '</tbody></table></details>';
+  const panelTiempo = '<div class="est-panel est-panel-ancho">'
+    + '<h2 class="est-panel-titulo">' + tituloTiempo + '</h2>'
+    + (columnas.length ? columnasHTML(columnas, tituloTiempo) : '<p class="vacio">Ninguna entrada tiene fecha con año todavía.</p>')
+    + (notaTiempo ? '<p class="est-nota">' + notaTiempo + '</p>' : '')
+    + (columnas.length ? tabla : '')
+    + '</div>';
+
+  // --- Por categoría ---
+  const panelCategorias = '<div class="est-panel">'
+    + '<h2 class="est-panel-titulo">Por categoría</h2>'
+    + barrasHTML(categorias.map(function (c) {
+      const deCat = lista.filter(function (e) { return e.cat.id === c.id; });
+      const pc = promedioEstrellas(deCat);
+      return { nombre: '<span class="est-punto" style="background:' + c.color + '"></span>' + c.nombre, valor: deCat.length,
+        extra: pc === null ? '<span class="est-sin">—</span>' : '★ ' + formatoDecimal(pc) };
+    }))
+    + '</div>';
+
+  // --- Géneros más repetidos (los 8 primeros, juntando todas las categorías) ---
+  const cuentaGeneros = {};
+  lista.forEach(function (e) { (e.p.generos || []).forEach(function (g) { cuentaGeneros[g] = (cuentaGeneros[g] || 0) + 1; }); });
+  const topGeneros = Object.keys(cuentaGeneros).sort(function (a, b) {
+    return (cuentaGeneros[b] - cuentaGeneros[a]) || a.localeCompare(b, "es");
+  }).slice(0, 8);
+  const panelGeneros = '<div class="est-panel">'
+    + '<h2 class="est-panel-titulo">Géneros que más se repiten</h2>'
+    + (topGeneros.length
+      ? barrasHTML(topGeneros.map(function (g) { return { nombre: escaparHTML(g), valor: cuentaGeneros[g] }; }))
+      : '<p class="vacio">Todavía no hay géneros anotados.</p>')
+    + '</div>';
+
+  // --- Mis calificaciones (de ½ a 5) ---
+  const pasos = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+  const columnasEstrellas = pasos.map(function (v) {
+    const n = lista.filter(function (e) { return Math.round(e.p.estrellas * 2) / 2 === v; }).length;
+    const texto = String(v).replace(".5", "½").replace(/^0½$/, "½");
+    return { etiqueta: texto, valor: n, nombre: texto,
+      tip: "★ " + formatoDecimal(v).replace(",0", "") + ": " + n + (n === 1 ? " entrada" : " entradas") };
+  });
+  const sinNota = lista.filter(function (e) { return !(e.p.estrellas > 0); }).length;
+  const panelEstrellas = '<div class="est-panel">'
+    + '<h2 class="est-panel-titulo">Mis calificaciones</h2>'
+    + columnasHTML(columnasEstrellas, "Cantidad de entradas por estrellas")
+    + (sinNota ? '<p class="est-nota">' + sinNota + (sinNota === 1 ? ' entrada sin nota.' : ' entradas sin nota.') + '</p>' : '')
+    + '</div>';
+
+  // --- Favoritas: las de 5 estrellas, las más recientes primero ---
+  const favoritas = lista.filter(function (e) { return e.p.estrellas >= 5; }).sort(function (a, b) {
+    const fa = a.fecha ? Number(a.fecha.anio) * 12 + (a.fecha.mes === null ? -1 : a.fecha.mes) : -1;
+    const fb = b.fecha ? Number(b.fecha.anio) * 12 + (b.fecha.mes === null ? -1 : b.fecha.mes) : -1;
+    return (fb - fa) || (b.p.id - a.p.id);
+  }).slice(0, 8);
+  const panelFavoritas = '<div class="est-panel">'
+    + '<h2 class="est-panel-titulo">Favoritas' + (esTodo ? '' : ' de ' + periodoEstadisticas) + ' <span>★ 5</span></h2>'
+    + (favoritas.length
+      ? '<div class="est-favoritas">' + favoritas.map(function (e) {
+          return '<button type="button" class="est-favorita" data-cat="' + e.cat.id + '" data-id="' + e.p.id + '" style="--color-cat:' + e.cat.color + ';--texto-cat:' + e.cat.texto + '">'
+            + '<span class="est-favorita-portada" ' + estiloPortada(e.p) + '>' + (e.p.portada ? '' : '<span>' + escaparHTML(e.p.titulo) + '</span>') + '</span>'
+            + '<span class="est-favorita-titulo">' + escaparHTML(e.p.titulo) + '</span>'
+            + '<span class="est-favorita-cat">' + e.cat.nombre + '</span>'
+            + '</button>';
+        }).join("") + '</div>'
+      : '<p class="vacio">Ninguna con 5 estrellas' + (esTodo ? '' : ' en ' + periodoEstadisticas) + ' todavía.</p>')
+    + '</div>';
+
+  html += '<div class="est-grilla">' + panelTiempo + panelCategorias + panelGeneros + panelEstrellas + panelFavoritas + '</div>'
+    + '<div class="est-globo" id="est-globo" role="tooltip" hidden></div>'
+    + '</section>';
+  establecerGaleria(html);
+  activarEstadisticas();
+}
+
+function activarEstadisticas() {
+  galeria.querySelectorAll(".est-periodo").forEach(function (b) {
+    b.addEventListener("click", function () {
+      periodoEstadisticas = b.dataset.periodo;
+      dibujarEstadisticas();
+    });
+  });
+  // Favorita -> su ficha. "← volver" desde ahí regresa a las estadísticas.
+  galeria.querySelectorAll(".est-favorita").forEach(function (b) {
+    b.addEventListener("click", function () {
+      marcarRuta(b.dataset.cat + "/ficha/" + b.dataset.id, { estado: { pasos: 1 } });
+      irARuta(rutaActual());
+    });
+  });
+  // Globito con el detalle de cada columna: al pasar el mouse, al tocarla
+  // o al llegar con Tab.
+  const globo = document.getElementById("est-globo");
+  if (!globo) return;
+  const mostrar = function (col) {
+    globo.textContent = col.dataset.tip;
+    globo.hidden = false;
+    const r = col.getBoundingClientRect();
+    const g = globo.getBoundingClientRect();
+    const x = Math.max(8, Math.min(window.innerWidth - g.width - 8, r.left + r.width / 2 - g.width / 2));
+    globo.style.left = x + "px";
+    globo.style.top = Math.max(8, r.top - g.height - 8) + "px";
+  };
+  const ocultar = function () { globo.hidden = true; };
+  galeria.querySelectorAll(".est-col").forEach(function (col) {
+    col.addEventListener("pointerenter", function () { mostrar(col); });
+    col.addEventListener("pointerleave", ocultar);
+    col.addEventListener("focus", function () { mostrar(col); });
+    col.addEventListener("blur", ocultar);
+    col.addEventListener("click", function () { mostrar(col); });
+  });
+}
+// Al hacer scroll, el globito se esconde (si no, quedaría flotando lejos de su columna).
+window.addEventListener("scroll", function () {
+  const globo = document.getElementById("est-globo");
+  if (globo) globo.hidden = true;
+}, { passive: true });
 
 // Estilo inline de una portada con foto (grilla, ficha, mosaico del inicio):
 // la imagen y su encuadre guardado (posicionX/posicionY). Sin foto devuelve
