@@ -176,7 +176,8 @@ function usaCitas(categoria) {
 }
 // Para meter texto escrito por mí dentro del HTML sin que un "<" lo rompa.
 function escaparHTML(s) {
-  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  if (s === null || s === undefined) return "";
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function usaTemporadas(categoria) {
   return camposExtraDe(categoria).some(function (c) { return c.tipo === "temporadas"; });
@@ -374,7 +375,7 @@ function abrirVentanaClave() {
 // Escapa comillas y "&" para poder meter texto dentro de value="...".
 // Sin esto, si un título tuviera comillas, rompería el HTML del input.
 function escaparAtributo(s) {
-  return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return escaparHTML(s);
 }
 
 // ===== ELEMENTOS DEL HTML Y ESTADO GLOBAL =====
@@ -509,7 +510,7 @@ function etiquetasHTML(nombres) {
   return nombres.map(function (n) {
     const tag = generosDisponibles.find(function (g) { return g.nombre === n; });
     const color = tag ? tag.color : "#e5e5e5";   // por si el género se borró y ya no está en la lista
-    return '<span class="etiqueta-genero" style="background:' + color + '">' + n + '</span>';
+    return '<span class="etiqueta-genero" style="background:' + escaparHTML(color) + '">' + escaparHTML(n) + '</span>';
   }).join(" ");
 }
 // Edición (formulario). Se dibujan dos cosas:
@@ -524,8 +525,8 @@ function renderEtiquetasFormulario() {
   cont.innerHTML = generosDisponibles.map(function (g) {
     const activa = generosSeleccionados.indexOf(g.nombre) !== -1;
     return '<span class="etiqueta-genero' + (activa ? " activa" : " inactiva") + '" data-genero="'
-      + g.nombre + '" style="background:' + g.color + '">' + g.nombre
-      + '<span class="etiqueta-quitar" data-quitar="' + g.nombre + '" title="Eliminar etiqueta">×</span>'
+      + escaparHTML(g.nombre) + '" style="background:' + escaparHTML(g.color) + '">' + escaparHTML(g.nombre)
+      + '<span class="etiqueta-quitar" data-quitar="' + escaparHTML(g.nombre) + '" title="Eliminar etiqueta">×</span>'
       + '</span>';
   }).join("");
 
@@ -535,8 +536,8 @@ function renderEtiquetasFormulario() {
     ? generosSeleccionados.map(function (nombre) {
         const tag = generosDisponibles.find(function (g) { return g.nombre === nombre; });
         const color = tag ? tag.color : "#e5e5e5";
-        return '<span class="etiqueta-genero activa" data-genero="' + nombre + '" style="background:' + color + '" title="Quitar">'
-          + nombre + '<span class="etiqueta-x">×</span></span>';
+        return '<span class="etiqueta-genero activa" data-genero="' + escaparHTML(nombre) + '" style="background:' + escaparHTML(color) + '" title="Quitar">'
+          + escaparHTML(nombre) + '<span class="etiqueta-x">×</span></span>';
       }).join("")
     : '<span class="sin-generos">Sin género todavía</span>';
 }
@@ -578,15 +579,118 @@ function establecerGaleria(html) {
   galeria.classList.add("entrada-vista");
 }
 
+// ===== RUTAS: el botón "atrás" (y recargar sin perder dónde estaba) =====
+// Cada vista deja su "dirección" después del # en la barra del navegador:
+//   (nada)                 -> el inicio
+//   #libros                -> la galería de libros
+//   #libros/ficha/12       -> la ficha de la entrada con id 12
+//   #libros/editar/12      -> el formulario editando esa entrada
+//   #libros/nueva          -> el formulario de una entrada nueva
+// Así el navegador guarda un historial de verdad: el botón "atrás" del
+// teléfono vuelve a la vista anterior en vez de cerrar la app, y si recargo
+// la página (o mando el link), abre directo esa vista.
+//
+// En el historial también anoto cuántos pasos hay que retroceder para
+// volver a la galería ("pasos"), y si el formulario se abrió desde la ficha
+// ("alFicha"). Así "← volver", "Cancelar" y "Guardar" retroceden en el
+// historial en vez de amontonar páginas nuevas.
+function rutaActual() {
+  return decodeURIComponent(location.hash.replace(/^#/, ""));
+}
+
+// Pone "ruta" en la barra. Por defecto es una página NUEVA en el historial;
+// con { reemplazar: true } pisa la actual (para no dejar en el historial
+// algo que ya no existe, como el formulario después de guardar). Si la
+// barra ya dice eso (por ejemplo, porque llegué apretando "atrás"), no hace nada.
+function marcarRuta(ruta, opciones) {
+  opciones = opciones || {};
+  if (rutaActual() === ruta) return;
+  const url = location.pathname + location.search + (ruta ? "#" + ruta : "");
+  if (opciones.reemplazar) history.replaceState(opciones.estado || null, "", url);
+  else history.pushState(opciones.estado || null, "", url);
+}
+
+function estadoHistorial() {
+  return history.state || {};
+}
+
+// "← volver", y al terminar de guardar o eliminar: de vuelta a la galería,
+// retrocediendo en el historial si se puede (si no - por ejemplo, entré
+// directo con el link de la ficha - la dibujo pisando la vista actual).
+function volverAGaleria() {
+  const pasos = estadoHistorial().pasos;
+  if (pasos) history.go(-pasos);
+  else mostrarGaleria();
+}
+
+// Dibuja la vista que dice una ruta. La usan el botón "atrás"/"adelante"
+// (popstate) y la carga inicial cuando el link ya trae un #.
+async function irARuta(ruta) {
+  const partes = ruta.split("/");
+  const cat = partes[0];
+  if (!cat || !categoriaPorId(cat)) {
+    if (ruta) marcarRuta("", { reemplazar: true });   // ruta rara: al inicio
+    return mostrarInicio();
+  }
+  if (partes.length === 1) {
+    if (cat === categoriaActual) return mostrarGaleria();   // misma categoría: conserva la altura
+    return abrirCategoria(cat);
+  }
+
+  // Ficha o formulario: necesito las entradas de esa categoría cargadas.
+  const id = Number(partes[2]);
+  const buscar = function () {
+    return entradasActuales.findIndex(function (p) { return p.id === id; });
+  };
+  if (cat !== categoriaActual || (partes[1] !== "nueva" && buscar() === -1)) {
+    entrarACategoria(cat);
+    tituloCategoria.textContent = titulos[cat];
+    galeria.innerHTML = '<p class="vacio">Cargando...</p>';
+    try {
+      await cargarGeneros();
+      await Promise.all([recargarEntradasActuales(), actualizarSidebar()]);
+    } catch (e) {
+      if (categoriaActual === cat) mostrarErrorCarga(function () { irARuta(ruta); });
+      return;
+    }
+    if (categoriaActual !== cat) return;   // mientras cargaba me fui a otra parte
+    const n = entradasActuales.length;
+    contadorEntradas.innerHTML = '<span class="contador-numero">' + n + '</span>' + (n === 1 ? "entrada" : "entradas");
+  }
+
+  if (partes[1] === "nueva") {
+    if (puedeEditar()) mostrarFormulario(); else mostrarGaleria();
+    return;
+  }
+  const i = buscar();
+  if (i === -1) { mostrarGaleria(); return; }   // esa entrada ya no existe
+  if (partes[1] === "editar" && puedeEditar()) mostrarFormulario(i);
+  else mostrarFicha(i);
+}
+
+// El navegador decide solo a qué altura dejar la página al ir "atrás";
+// prefiero manejarlo yo (posicionGaleria), así no pelean.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("popstate", function () {
+  cerrarVentanasAbiertas();
+  irARuta(rutaActual());
+});
+
+// Si "atrás" me saca de una vista con una ventanita abierta (confirmar
+// eliminar, la clave), la cierro: si no, quedaría flotando sobre otra vista.
+function cerrarVentanasAbiertas() {
+  document.querySelectorAll(".modal-overlay").forEach(function (el) { el.remove(); });
+}
+
 // ===== ABRIR CATEGORÍA Y GALERÍA =====
 // Se llama al hacer clic en una categoría del sidebar.
-async function abrirCategoria(cat) {
+// Salgo del inicio y "tiño" toda la página con los colores de esta
+// categoría: los dejo como variables CSS en el <body>, y desde ahí los usan
+// el fondo, el encabezado-afiche, los botones, las tarjetas, la ficha y el
+// formulario (ver "DENTRO DE UNA CATEGORÍA" en style.css).
+function entrarACategoria(cat) {
   categoriaActual = cat;
   marcarCategoriaActiva();
-  // Salgo del inicio y "tiño" toda la página con los colores de esta
-  // categoría: los dejo como variables CSS en el <body>, y desde ahí los usan
-  // el fondo, el encabezado-afiche, los botones, las tarjetas, la ficha y el
-  // formulario (ver "DENTRO DE UNA CATEGORÍA" en style.css).
   contenido.classList.remove("en-inicio");
   const c = categoriaPorId(cat);
   document.body.classList.add("en-categoria");
@@ -595,6 +699,11 @@ async function abrirCategoria(cat) {
   document.body.style.setProperty("--circulo-cat", c.circulo);
   document.body.style.setProperty("--texto-cat", c.texto);
   document.body.style.setProperty("--numero-cat", c.numero);
+}
+
+async function abrirCategoria(cat) {
+  marcarRuta(cat);   // nueva "página" en el historial: "atrás" vuelve a donde estaba
+  entrarACategoria(cat);
   window.scrollTo(0, 0);
   posicionGaleria = null;   // categoría recién abierta: la galería parte desde arriba
   // Los géneros son independientes por categoría (Libros no ve las
@@ -611,6 +720,7 @@ async function abrirCategoria(cat) {
 // de entradas dentro de su círculo (al pasar el mouse, el círculo muestra
 // una de sus portadas).
 async function mostrarInicio() {
+  marcarRuta("");
   categoriaActual = null;
   portadaEnModoMover = null;
   marcarCategoriaActiva();
@@ -689,7 +799,12 @@ async function mostrarInicio() {
 // "" y la portada queda del color de la categoría (ver .portada en style.css).
 function estiloPortada(p) {
   if (!p.portada) return '';
-  return 'style="background-image:url(\'' + p.portada + '\');background-position:' + p.posicionX + '% ' + p.posicionY + '%"';
+  // El link va "limpio": sin comillas, paréntesis, barras ni espacios que
+  // puedan cerrar el url('...') antes de tiempo (los cambio por su código %).
+  const url = String(p.portada).replace(/['"()\\\s]/g, function (c) {
+    return "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
+  });
+  return 'style="background-image:url(\'' + escaparHTML(url) + '\');background-position:' + Number(p.posicionX) + '% ' + Number(p.posicionY) + '%"';
 }
 
 // "Traductor" entre lo que devuelve Postgres y lo que espera mi HTML:
@@ -759,6 +874,7 @@ async function cargarGeneros() {
 async function mostrarGaleria() {
   portadaEnModoMover = null;   // se va a redibujar todo: no queda ninguna portada "en modo"
   const categoriaPedida = categoriaActual;
+  marcarRuta(categoriaActual, { reemplazar: true });
   tituloCategoria.textContent = titulos[categoriaActual];
   galeria.innerHTML = '<p class="vacio">Cargando...</p>';
 
@@ -797,9 +913,9 @@ async function mostrarGaleria() {
       // Mismo posicionX/posicionY que la ficha (ver estiloPortada).
       const fondo = estiloPortada(p);
       const valorSubtitulo = campoSubtitulo ? p.detalles[campoSubtitulo.id] : "";
-      const autor = valorSubtitulo ? '<p class="card-autor">' + valorSubtitulo + '</p>' : '';
-      const sinopsis = p.sinopsis ? '<p class="card-sinopsis">' + p.sinopsis + '</p>' : '';
-      const fechaVista = (p.fechaVista && etiquetaFV) ? '<p class="card-fecha-vista">' + etiquetaFV + ': ' + p.fechaVista + '</p>' : '';
+      const autor = valorSubtitulo ? '<p class="card-autor">' + escaparHTML(valorSubtitulo) + '</p>' : '';
+      const sinopsis = p.sinopsis ? '<p class="card-sinopsis">' + escaparHTML(p.sinopsis) + '</p>' : '';
+      const fechaVista = (p.fechaVista && etiquetaFV) ? '<p class="card-fecha-vista">' + etiquetaFV + ': ' + escaparHTML(p.fechaVista) + '</p>' : '';
       // Capítulos y temporadas (si la categoría los tiene y están anotados):
       // "24 capítulos · 2 temporadas".
       const nTemporadas = (p.detalles.temporadas || []).length;
@@ -814,7 +930,7 @@ async function mostrarGaleria() {
       if (horas) partesCap.push(/^\d+([.,]\d+)?$/.test(horas) ? horas + (horas === "1" ? " hora" : " horas") : horas);
       if (p.detalles.plataforma) partesCap.push(p.detalles.plataforma);
       const capitulos = partesCap.filter(Boolean).length
-        ? '<p class="card-capitulos">' + partesCap.filter(Boolean).join(" · ") + '</p>' : '';
+        ? '<p class="card-capitulos">' + escaparHTML(partesCap.filter(Boolean).join(" · ")) + '</p>' : '';
       // La portada es "draggable=false" para que arrastrar el ícono (para
       // reposicionar la foto) no dispare el arrastre nativo que reordena la
       // tarjeta entera (ver "ARRASTRAR Y SOLTAR TARJETAS" más abajo).
@@ -828,10 +944,10 @@ async function mostrarGaleria() {
         // Sin foto, el título va "impreso" en la portada (solo se ve en los
         // libros, que tienen tapa vertical - ver style.css).
         + '<div class="card-afiche"><div class="portada" draggable="false" ' + fondo + '>'
-        +   (p.portada ? '' : '<span class="portada-titulo">' + p.titulo + '</span>')
+        +   (p.portada ? '' : '<span class="portada-titulo">' + escaparHTML(p.titulo) + '</span>')
         +   iconoMoverPortadaHTML(p)
         + '</div></div>'
-        + '<div class="card-info"><p class="card-titulo">' + p.titulo + '</p>'
+        + '<div class="card-info"><p class="card-titulo">' + escaparHTML(p.titulo) + '</p>'
         + autor + capitulos + sinopsis
         + '<div class="estrellas">' + estrellasHTML(p.estrellas) + '</div>'
         + fechaVista
@@ -847,7 +963,11 @@ async function mostrarGaleria() {
     window.scrollTo(0, posicionGaleria);
     posicionGaleria = null;
   }
-  document.getElementById("btn-agregar").addEventListener("click", mostrarFormulario);
+  document.getElementById("btn-agregar").addEventListener("click", function () {
+    posicionGaleria = window.scrollY;
+    marcarRuta(categoriaActual + "/nueva", { estado: { pasos: 1 } });
+    mostrarFormulario();
+  });
   // Una portada por tarjeta (las que no tienen foto, activarModoMoverPortada
   // no hace nada con ellas).
   document.querySelectorAll(".card .portada").forEach(function (el) {
@@ -1022,6 +1142,7 @@ function mostrarFicha(i) {
   fichaActual = i;
   window.scrollTo(0, 0);
   const p = entradasActuales[i];
+  marcarRuta(categoriaActual + "/ficha/" + p.id, { reemplazar: true });
   // Misma foto y encuadre que la tarjeta de la grilla; se ajusta con el
   // mismo botón/modo "mover" (ver activarModoMoverPortada).
   const fondo = estiloPortada(p);
@@ -1040,7 +1161,7 @@ function mostrarFicha(i) {
         : "—";
       return filaDato(campo.etiqueta, valor);
     }
-    return filaDato(campo.etiqueta, p.detalles[campo.id] || "—");
+    return filaDato(campo.etiqueta, escaparHTML(p.detalles[campo.id]) || "—");
   }).join("");
   // Si las estrellas son el promedio de las temporadas, lo digo abajo de
   // ellas, con el número exacto (ej: "4,3 · promedio de 3 temporadas").
@@ -1053,7 +1174,7 @@ function mostrarFicha(i) {
   // (o nada, si esa categoría no la usa o no la anoté).
   const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
   const fechaVista = (etiquetaFV && p.fechaVista)
-    ? '<p class="af-fecha"><span>' + etiquetaFV + '</span>' + p.fechaVista + '</p>'
+    ? '<p class="af-fecha"><span>' + etiquetaFV + '</span>' + escaparHTML(p.fechaVista) + '</p>'
     : '';
   const generos = p.generos || [];
 
@@ -1065,7 +1186,7 @@ function mostrarFicha(i) {
     + '</div>'
     + '<div class="afiche-ficha">'
     +   '<aside class="af-lado">'
-    +     '<div class="ficha-portada" ' + fondo + '>' + (p.portada ? '' : '<span class="portada-titulo">' + p.titulo + '</span>') + iconoMoverPortadaHTML(p) + '</div>'
+    +     '<div class="ficha-portada" ' + fondo + '>' + (p.portada ? '' : '<span class="portada-titulo">' + escaparHTML(p.titulo) + '</span>') + iconoMoverPortadaHTML(p) + '</div>'
     // Estrellas de SOLO LECTURA acá: la calificación se cambia en "Editar".
     +     '<div class="af-estrellas">' + estrellasHTML(prom ? prom.estrellas : p.estrellas) + '</div>'
     +     notaPromedio
@@ -1073,14 +1194,14 @@ function mostrarFicha(i) {
     +     fechaVista
     +   '</aside>'
     +   '<section class="af-cuerpo">'
-    +     '<h2 class="af-titulo">' + p.titulo + '</h2>'
-    +     (p.tituloEs ? '<p class="af-subtitulo">' + p.tituloEs + '</p>' : '')
+    +     '<h2 class="af-titulo">' + escaparHTML(p.titulo) + '</h2>'
+    +     (p.tituloEs ? '<p class="af-subtitulo">' + escaparHTML(p.tituloEs) + '</p>' : '')
     +     bloqueAfiche("Detalles", filasDetalles, "af-detalles")
     +   '</section>'
     // Sinopsis y Comentario van fuera de la columna: a todo el ancho, abajo.
-    +   bloqueAfiche("Sinopsis", '<p class="af-texto">' + (p.sinopsis || "—") + '</p>', "af-ancho")
+    +   bloqueAfiche("Sinopsis", '<p class="af-texto">' + (escaparHTML(p.sinopsis) || "—") + '</p>', "af-ancho")
     +   citasFichaHTML(p)
-    +   bloqueAfiche("Comentario", '<p class="af-texto af-cita">' + (p.comentario || "Todavía no escribo nada.") + '</p>', "af-ancho af-opinion")
+    +   bloqueAfiche("Comentario", '<p class="af-texto af-cita">' + (escaparHTML(p.comentario) || "Todavía no escribo nada.") + '</p>', "af-ancho af-opinion")
     + '</div>';
   establecerGaleria(html);
 
@@ -1114,6 +1235,7 @@ function mostrarFormulario(indice) {
   indiceEditando = (typeof indice === "number") ? indice : null;
   window.scrollTo(0, 0);
   const editando = indiceEditando !== null ? entradasActuales[indiceEditando] : null;
+  marcarRuta(categoriaActual + (editando ? "/editar/" + editando.id : "/nueva"), { reemplazar: true });
 
   portadaSubida = editando ? (editando.portada || "") : "";
   estrellasFormulario = editando ? (editando.estrellas || 0) : 0;
@@ -1127,7 +1249,7 @@ function mostrarFormulario(indice) {
   });
 
   const val = function (campo) { return editando ? escaparAtributo(editando[campo]) : ""; };
-  const texto = function (campo) { return editando ? (editando[campo] || "") : ""; };
+  const texto = function (campo) { return editando ? escaparHTML(editando[campo]) : ""; };
   // Como val(), pero para leer adentro de "detalles" (autor, editorial...).
   const valDetalle = function (campo) { return editando ? escaparAtributo(editando.detalles[campo]) : ""; };
 
@@ -1144,7 +1266,7 @@ function mostrarFormulario(indice) {
     } else if (campo.tipo === "select") {
       const opcionesHtml = campo.opciones.map(function (op) {
         const marcado = editando && editando.detalles[campo.id] === op ? " selected" : "";
-        return '<option value="' + op + '"' + marcado + '>' + (op || "—") + '</option>';
+        return '<option value="' + escaparHTML(op) + '"' + marcado + '>' + (escaparHTML(op) || "—") + '</option>';
       }).join("");
       campoHtml = '<select id="f-' + campo.id + '">' + opcionesHtml + '</select>';
     } else {
@@ -1247,8 +1369,14 @@ function mostrarFormulario(indice) {
 
   document.getElementById("f-archivo").addEventListener("change", leerArchivo);
   document.getElementById("f-guardar").addEventListener("click", guardarPelicula);
+  // Cancelar = "atrás" (si el formulario se abrió desde la ficha o la
+  // galería; si entré directo con el link, la dibujo en su lugar).
   document.getElementById("f-cancelar").addEventListener("click", function () {
-    if (indiceEditando !== null) mostrarFicha(indiceEditando); else mostrarGaleria();
+    if (indiceEditando !== null) {
+      if (estadoHistorial().alFicha) history.back(); else mostrarFicha(indiceEditando);
+    } else {
+      volverAGaleria();
+    }
   });
   document.getElementById("f-genero-nuevo").addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
@@ -1633,7 +1761,7 @@ async function guardarPeliculaDeVerdad() {
     }
   }
 
-  mostrarGaleria();
+  volverAGaleria();
 }
 
 // ===== CLICS DENTRO DE LA GALERÍA (un solo detector para todo) =====
@@ -1669,7 +1797,7 @@ galeria.addEventListener("click", async function (e) {
   const quitar = e.target.closest(".etiqueta-quitar");
   if (quitar) {
     const nombre = quitar.dataset.quitar;
-    confirmarPersonalizado('¿Eliminar la etiqueta "' + nombre + '"? Se va a sacar de todas las fichas que la tengan.').then(async function (ok) {
+    confirmarPersonalizado('¿Eliminar la etiqueta "' + escaparHTML(nombre) + '"? Se va a sacar de todas las fichas que la tengan.').then(async function (ok) {
       if (ok) await eliminarGenero(nombre);
     });
     return;
@@ -1700,9 +1828,16 @@ galeria.addEventListener("click", async function (e) {
   const tile = e.target.closest(".tile[data-cat]");
   if (tile) { abrirCategoria(tile.dataset.cat); return; }
   // ¿clic en "volver"?
-  if (e.target.closest("#btn-volver")) { mostrarGaleria(); return; }
+  if (e.target.closest("#btn-volver")) { volverAGaleria(); return; }
   // ¿clic en "editar"? -> abre el formulario precargado con esta ficha
-  if (e.target.closest("#btn-editar")) { mostrarFormulario(fichaActual); return; }
+  if (e.target.closest("#btn-editar")) {
+    // "pasos": desde el formulario, la galería queda un paso más atrás que desde la ficha.
+    const pasos = estadoHistorial().pasos;
+    marcarRuta(categoriaActual + "/editar/" + entradasActuales[fichaActual].id,
+      { estado: { pasos: pasos ? pasos + 1 : 0, alFicha: true } });
+    mostrarFormulario(fichaActual);
+    return;
+  }
   // ¿clic en "eliminar"? -> pide confirmación con el modal propio y borra la
   // ficha DE VERDAD en el backend (no solo de la pantalla).
   if (e.target.closest("#btn-eliminar")) {
@@ -1710,7 +1845,7 @@ galeria.addEventListener("click", async function (e) {
       if (!ok) return;
       const id = entradasActuales[fichaActual].id;
       await fetchEscritura(API_URL + "/entradas/" + categoriaActual + "/" + id, { method: "DELETE" });
-      mostrarGaleria();
+      volverAGaleria();
     });
     return;
   }
@@ -1718,8 +1853,11 @@ galeria.addEventListener("click", async function (e) {
   // la portada nunca llega hasta acá: corta su propia propagación)
   const card = e.target.closest(".card");
   if (card) {
+    if (Date.now() < clicBloqueadoHasta) return;   // recién terminé de arrastrarla con el dedo
     posicionGaleria = window.scrollY;   // para volver a esta misma altura al salir de la ficha
-    mostrarFicha(parseInt(card.dataset.index));
+    const i = parseInt(card.dataset.index);
+    marcarRuta(categoriaActual + "/ficha/" + entradasActuales[i].id, { estado: { pasos: 1 } });
+    mostrarFicha(i);
     return;
   }
 });
@@ -1736,6 +1874,7 @@ galeria.addEventListener("dragstart", function (e) {
   // deja garantizado sin depender de esa herencia.
   if (e.target.closest(".portada")) { e.preventDefault(); return; }
   if (!puedeEditar()) { e.preventDefault(); return; }   // sin clave no se reordena
+  if (toque) { e.preventDefault(); return; }            // con el dedo lo maneja "REORDENAR CON EL DEDO"
   const card = e.target.closest(".card");
   if (!card) return;
   indiceArrastrado = parseInt(card.dataset.index);
@@ -1759,49 +1898,54 @@ galeria.addEventListener("dragleave", function (e) {
   if (card) card.classList.remove("sobre-destino");
 });
 
-// Se dispara al SOLTAR la tarjeta: acá es donde de verdad cambia el orden.
-// Es "async" porque después de reordenar localmente, tengo que avisarle al
-// backend la nueva posición de cada entrada, una por una.
+// Mueve la tarjeta de la posición "desde" a la posición "hasta" y guarda el
+// orden nuevo. La usan el arrastre con el mouse (drop) y el del dedo (ver
+// "REORDENAR CON EL DEDO", más abajo). Es "async" porque después de
+// reordenar localmente, tengo que avisarle al backend la nueva posición.
+async function reordenar(desde, hasta) {
+  if (desde === hasta) return;
+  // Reordeno el arreglo local primero: saco la tarjeta de donde estaba y la
+  // meto en su lugar nuevo.
+  const [movida] = entradasActuales.splice(desde, 1);
+  entradasActuales.splice(hasta, 0, movida);
+
+  // Ahora le mando su nueva posición (su índice "i", como "orden") SOLO a
+  // las entradas cuyo orden cambió de verdad - antes se reenviaban todas
+  // (más de 100 peticiones en películas). Si algo falla a la mitad,
+  // fetchEscritura avisa y corta, y la galería se vuelve a dibujar con lo
+  // que de verdad quedó guardado.
+  try {
+    for (let i = 0; i < entradasActuales.length; i++) {
+      const p = entradasActuales[i];
+      if (p.orden === i) continue;   // ya estaba en su lugar
+      await fetchEscritura(API_URL + "/entradas/" + categoriaActual + "/" + p.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titulo: p.titulo, tituloEs: p.tituloEs, portada: p.portada,
+          estrellas: p.estrellas, sinopsis: p.sinopsis, comentario: p.comentario,
+          fechaVista: p.fechaVista, orden: i,
+          posicionX: p.posicionX, posicionY: p.posicionY,
+          detalles: p.detalles
+        })
+      });
+      p.orden = i;
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  posicionGaleria = window.scrollY;   // que reordenar no me mande de vuelta arriba
+  await mostrarGaleria();
+}
+
+// Se dispara al SOLTAR la tarjeta (con el mouse): acá cambia el orden.
 galeria.addEventListener("drop", async function (e) {
   const card = e.target.closest(".card");
   if (!card || indiceArrastrado === null) return;
   e.preventDefault();
-  const indiceDestino = parseInt(card.dataset.index);
-  if (indiceDestino !== indiceArrastrado) {
-    // Reordeno el arreglo local primero (igual que antes de conectar el
-    // backend): saco la tarjeta de donde estaba y la meto en su lugar nuevo.
-    const [movida] = entradasActuales.splice(indiceArrastrado, 1);
-    entradasActuales.splice(indiceDestino, 0, movida);
-
-    // Ahora le mando su nueva posición (su índice "i", como "orden") SOLO a
-    // las entradas cuyo orden cambió de verdad - antes se reenviaban todas
-    // (más de 100 peticiones en películas). Si algo falla a la mitad,
-    // fetchEscritura avisa y corta, y la galería se vuelve a dibujar con lo
-    // que de verdad quedó guardado.
-    try {
-      for (let i = 0; i < entradasActuales.length; i++) {
-        const p = entradasActuales[i];
-        if (p.orden === i) continue;   // ya estaba en su lugar
-        await fetchEscritura(API_URL + "/entradas/" + categoriaActual + "/" + p.id, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            titulo: p.titulo, tituloEs: p.tituloEs, portada: p.portada,
-            estrellas: p.estrellas, sinopsis: p.sinopsis, comentario: p.comentario,
-            fechaVista: p.fechaVista, orden: i,
-            posicionX: p.posicionX, posicionY: p.posicionY,
-            detalles: p.detalles
-          })
-        });
-        p.orden = i;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-    posicionGaleria = window.scrollY;   // que reordenar no me mande de vuelta arriba
-    await mostrarGaleria();
-  }
+  const desde = indiceArrastrado;
   indiceArrastrado = null;
+  await reordenar(desde, parseInt(card.dataset.index));
 });
 
 // Se dispara SIEMPRE al terminar el arrastre (se haya soltado bien o no).
@@ -1812,6 +1956,119 @@ galeria.addEventListener("dragend", function () {
     el.classList.remove("arrastrando", "sobre-destino");
   });
   indiceArrastrado = null;
+});
+
+// ===== REORDENAR CON EL DEDO (teléfono) =====
+// En el teléfono no existe el arrastre del mouse, así que lo armo a mano
+// con eventos "touch": dejo el dedo apretado sobre una tarjeta un ratito
+// (medio segundo, sin moverlo), el teléfono vibra, aparece una copia de la
+// tarjeta pegada al dedo, la llevo hasta otra tarjeta y la suelto ahí.
+// Si muevo el dedo antes de ese medio segundo, es que quería hacer scroll:
+// no pasa nada. Solo funciona con la clave puesta (puedeEditar).
+let toque = null;              // el arrastre con el dedo en curso (o null)
+let clicBloqueadoHasta = 0;    // al soltar, que el "clic" del dedo no abra la ficha
+const ESPERA_TOQUE = 450;      // ms con el dedo quieto para "agarrar" la tarjeta
+const MARGEN_TOQUE = 8;        // px que el dedo puede temblar sin que cuente como scroll
+
+galeria.addEventListener("touchstart", function (e) {
+  if (!puedeEditar() || e.touches.length !== 1 || portadaEnModoMover) return;
+  const card = e.target.closest(".card");
+  if (!card || e.target.closest(".portada-mover")) return;
+  const t = e.touches[0];
+  toque = { card: card, desde: parseInt(card.dataset.index), x: t.clientX, y: t.clientY,
+            activo: false, destino: null, fantasma: null };
+  toque.espera = setTimeout(agarrarConDedo, ESPERA_TOQUE);
+}, { passive: true });
+
+function agarrarConDedo() {
+  if (!toque) return;
+  toque.activo = true;
+  const r = toque.card.getBoundingClientRect();
+  // La "copia" que sigue al dedo (la tarjeta de verdad queda en su lugar, desteñida).
+  const fantasma = toque.card.cloneNode(true);
+  fantasma.classList.add("card-fantasma");
+  fantasma.style.width = r.width + "px";
+  fantasma.style.height = r.height + "px";
+  toque.dx = toque.x - r.left;
+  toque.dy = toque.y - r.top;
+  // Va dentro de la misma grilla (al final) para que tenga los mismos
+  // estilos de su categoría; el color del cuadro lo copio de la original,
+  // porque en libros y mangas se alterna según la posición.
+  const infoOriginal = toque.card.querySelector(".card-info");
+  const infoCopia = fantasma.querySelector(".card-info");
+  if (infoOriginal && infoCopia) infoCopia.style.backgroundColor = getComputedStyle(infoOriginal).backgroundColor;
+  toque.card.parentNode.appendChild(fantasma);
+  toque.fantasma = fantasma;
+  moverFantasma(toque.x, toque.y);
+  toque.card.classList.add("arrastrando");
+  if (navigator.vibrate) navigator.vibrate(15);
+  autoScrollConDedo();
+}
+
+function moverFantasma(x, y) {
+  toque.x = x; toque.y = y;
+  toque.fantasma.style.transform = "translate(" + (x - toque.dx) + "px," + (y - toque.dy) + "px) scale(1.04)";
+  // ¿Sobre qué tarjeta está el dedo? (la copia no cuenta: tiene pointer-events:none)
+  const debajo = document.elementFromPoint(x, y);
+  const card = debajo && debajo.closest(".card");
+  const destino = card && galeria.contains(card) ? parseInt(card.dataset.index) : null;
+  if (destino !== toque.destino) {
+    galeria.querySelectorAll(".sobre-destino").forEach(function (el) { el.classList.remove("sobre-destino"); });
+    if (card && destino !== toque.desde) card.classList.add("sobre-destino");
+    toque.destino = destino;
+  }
+}
+
+// Con el dedo cerca del borde de arriba o de abajo de la pantalla, la
+// página se mueve sola (para poder llevar la tarjeta lejos).
+function autoScrollConDedo() {
+  if (!toque || !toque.activo) return;
+  const borde = 70;
+  let paso = 0;
+  if (toque.y < borde) paso = -Math.ceil((borde - toque.y) / 5);
+  else if (toque.y > window.innerHeight - borde) paso = Math.ceil((toque.y - (window.innerHeight - borde)) / 5);
+  if (paso) {
+    window.scrollBy(0, paso);
+    moverFantasma(toque.x, toque.y);   // la página se movió bajo el dedo: recalculo el destino
+  }
+  requestAnimationFrame(autoScrollConDedo);
+}
+
+galeria.addEventListener("touchmove", function (e) {
+  if (!toque) return;
+  const t = e.touches[0];
+  if (!toque.activo) {
+    // Se movió antes de tiempo: era scroll, no arrastre.
+    if (Math.abs(t.clientX - toque.x) > MARGEN_TOQUE || Math.abs(t.clientY - toque.y) > MARGEN_TOQUE) {
+      clearTimeout(toque.espera);
+      toque = null;
+    }
+    return;
+  }
+  e.preventDefault();   // mientras arrastro, el dedo no hace scroll
+  moverFantasma(t.clientX, t.clientY);
+}, { passive: false });
+
+function soltarDedo(e, cancelado) {
+  if (!toque) return;
+  clearTimeout(toque.espera);
+  const t = toque;
+  toque = null;
+  if (!t.activo) return;   // fue un toque normal: que abra la ficha como siempre
+  if (e.cancelable) e.preventDefault();
+  clicBloqueadoHasta = Date.now() + 500;
+  t.fantasma.remove();
+  galeria.querySelectorAll(".arrastrando, .sobre-destino").forEach(function (el) {
+    el.classList.remove("arrastrando", "sobre-destino");
+  });
+  if (!cancelado && t.destino !== null) reordenar(t.desde, t.destino);
+}
+galeria.addEventListener("touchend", function (e) { soltarDedo(e, false); });
+galeria.addEventListener("touchcancel", function (e) { soltarDedo(e, true); });
+// Al dejar el dedo apretado, algunos teléfonos abren el menú del sistema
+// (copiar, compartir...) - mientras estoy arrastrando, no.
+galeria.addEventListener("contextmenu", function (e) {
+  if (toque) e.preventDefault();
 });
 
 // ===== MODAL DE CONFIRMACIÓN (reemplaza el confirm() nativo del navegador) =====
@@ -1987,7 +2244,9 @@ async function iniciar() {
   document.getElementById("usuario").addEventListener("click", abrirVentanaClave);
   construirSidebar();   // primer dibujo, con los conteos en 0 - se actualizan solos en mostrarInicio
   document.getElementById("ir-inicio").addEventListener("click", mostrarInicio);
-  const cargaInicial = mostrarInicio();  // la página abre en el inicio, con todas las categorías
+  // La página abre en el inicio... salvo que el link traiga una vista
+  // (#libros, #libros/ficha/12): entonces abre directo esa.
+  const cargaInicial = location.hash ? irARuta(rutaActual()) : mostrarInicio();
   await mostrarArranque(cargaInicial);
 }
 iniciar();

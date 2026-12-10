@@ -779,8 +779,33 @@ body.en-categoria .topbar {
   animation: aparecer-tarjeta 0.4s ease both;
 }
 .card:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
-.card.arrastrando { opacity: 0.4; }
+/* animation:none porque la animación de entrada (que queda "pegada" con
+   "both") si no le gana a la opacidad y la tarjeta no se ve desteñida. */
+.card.arrastrando { opacity: 0.4; animation: none; }
 .card.sobre-destino { outline: 2px dashed var(--tinta); outline-offset: 4px; }
+/* Reordenar con el dedo (ver "REORDENAR CON EL DEDO" en script.js): la
+   copia de la tarjeta que sigue al dedo. Fija en la pantalla, sin recibir
+   toques (para poder ver qué tarjeta hay debajo), y sin la animación de
+   entrada (que si no, le ganaría al "transform" que la mueve). */
+.card.card-fantasma {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  z-index: 1000;
+  pointer-events: none;
+  animation: none;
+  opacity: 0.92;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  transition: none;
+}
+/* Al dejar el dedo apretado sobre una tarjeta (para arrastrarla), que el
+   teléfono no seleccione el texto ni abra su menú de "copiar/compartir". */
+body:not(.solo-lectura) .grid-cards .card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Sin foto, la portada queda del color de la categoría. Con foto, script.js
    pone background-image y background-position inline (ver estiloPortada()). */
 .portada {
