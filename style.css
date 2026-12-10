@@ -1263,6 +1263,73 @@ body.en-categoria .topbar {
 .modal-mensaje { margin: 0 0 20px; font-size: 15px; line-height: 1.5; }
 .modal-acciones { display: flex; justify-content: flex-end; gap: 10px; }
 .modal-acciones .btn-eliminar { margin-left: 0; }
+/* Ventana de la clave (ver abrirVentanaClave en script.js) */
+.clave-input {
+  display: block;
+  width: 100%;
+  margin: -8px 0 6px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--linea);
+  border-radius: 12px;
+  background: var(--fondo);
+  font: inherit;
+  font-size: 15px;
+  color: var(--tinta);
+}
+.clave-input:focus { outline: 2px solid var(--verde-oscuro); outline-offset: 1px; }
+.clave-error { min-height: 18px; margin: 0 0 12px; font-size: 13px; color: var(--rojo); }
+.modal-acciones .btn:disabled { opacity: 0.6; cursor: wait; }
+
+/* ---------- SOLO LECTURA (sin la clave en este dispositivo) ----------
+   Cualquiera puede ver la bitácora, pero sin la clave no aparecen los
+   botones para crear, editar ni borrar, ni el de mover la portada (el
+   backend igual rechazaría esos cambios). Tocando mi usuario se escribe
+   la clave y todo vuelve a aparecer. */
+.solo-lectura #btn-agregar,
+.solo-lectura #btn-editar,
+.solo-lectura #btn-eliminar,
+.solo-lectura .portada-mover { display: none !important; }
+.solo-lectura .card { cursor: pointer; }
+.usuario { cursor: pointer; transition: box-shadow 0.2s; }
+.usuario:hover { box-shadow: var(--sombra-alta); }
+/* Un candadito junto al nombre mientras está en solo lectura. */
+.solo-lectura .usuario-nombre::after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  background: currentColor;
+  opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 10V7a5 5 0 0 0-10 0v3H5v12h14V10h-2zm-8-3a3 3 0 0 1 6 0v3H9V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 10V7a5 5 0 0 0-10 0v3H5v12h14V10h-2zm-8-3a3 3 0 0 1 6 0v3H9V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- AVISOS Y ERRORES ---------- */
+/* Aviso flotante abajo (ver mostrarAviso en script.js). */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 600;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--tinta);
+  color: var(--superficie);
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: var(--sombra-alta);
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+/* Cuando el servidor no responde: mensaje + botón para reintentar. */
+.error-carga { max-width: 440px; margin: 40px auto; text-align: center; font-size: 15px; line-height: 1.5; }
+.error-carga p { margin: 0 0 16px; }
 
 /* ---------- ETIQUETAS DE GÉNERO ---------- */
 .etiquetas-form { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 4px; }
