@@ -761,6 +761,121 @@ body.en-categoria .topbar {
   --gris-estrella: color-mix(in srgb, var(--texto-cat) 25%, transparent);
 }
 
+/* ---------- BUSCADOR Y FILTROS (arriba de las tarjetas) ----------
+   Una sola línea: el buscador (con su lupa) y el botón "Filtros", que abre
+   un panel flotante con género, estrellas, año y orden (flota ENCIMA de
+   las tarjetas, así no empuja nada hacia abajo). Ver barraFiltrosHTML() en
+   script.js. */
+.filtros {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  max-width: 460px;
+}
+.filtro-buscar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 16px;
+  background: var(--superficie-cat, var(--superficie));
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--texto-cat, var(--tinta));
+  cursor: text;
+}
+.filtro-buscar:focus-within { outline: 2px solid var(--texto-cat, var(--tinta)); outline-offset: 1px; }
+.filtro-buscar svg { flex-shrink: 0; opacity: 0.7; }
+.filtro-buscar input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--tinta);
+}
+.filtro-buscar input:focus { outline: none; }
+.filtro-buscar input::placeholder { color: var(--tinta-suave); }
+.filtros-menu { position: relative; flex-shrink: 0; }
+.filtros-abrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-cat, var(--tinta));
+  background: var(--superficie-cat, var(--superficie));
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  padding: 10px 14px;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+.filtros-abrir:hover,
+.filtros-abrir[aria-expanded="true"] { background: color-mix(in srgb, var(--color-cat, #ddd) 30%, var(--superficie)); }
+/* Con algún filtro puesto, el botón se pinta con los colores del círculo. */
+.filtros-abrir.activo { background: var(--circulo-cat, var(--pizarra)); border-color: transparent; color: var(--numero-cat, var(--celeste)); }
+.filtros-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-alta);
+  animation: aparecer-vista 0.18s ease;
+}
+.filtros-panel[hidden] { display: none; }
+.filtro-fila { display: flex; flex-direction: column; gap: 4px; }
+.filtro-fila > span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.filtro-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto-cat, var(--tinta));
+  background-color: var(--superficie-cat, var(--superficie));
+  /* La flechita, dibujada con dos degradados (así toma el color del texto). */
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 17px center, right 12px center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  padding: 9px 32px 9px 12px;
+  cursor: pointer;
+}
+.filtro-limpiar { align-self: flex-start; font-size: 13px; color: var(--texto-cat, var(--tinta)); }
+.filtros-resumen {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-cat, var(--tinta));
+}
+.filtros-resumen span { font-weight: 400; opacity: 0.7; }
+@media (max-width: 640px) {
+  .filtros { max-width: none; }
+}
+
 /* ---------- GALERÍA DE UNA CATEGORÍA ---------- */
 .grid-cards {
   display: grid;

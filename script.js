@@ -706,6 +706,7 @@ async function abrirCategoria(cat) {
   entrarACategoria(cat);
   window.scrollTo(0, 0);
   posicionGaleria = null;   // categoría recién abierta: la galería parte desde arriba
+  filtros = filtrosVacios(); // y sin la búsqueda de la categoría anterior
   // Los géneros son independientes por categoría (Libros no ve las
   // etiquetas de Películas, ni al revés) - por eso hay que volver a
   // pedirlos cada vez que cambio de categoría, no solo una vez al arrancar.
@@ -895,19 +896,253 @@ async function mostrarGaleria() {
   // la palabra abajo (ver .contador en style.css).
   contadorEntradas.innerHTML = '<span class="contador-numero">' + n + '</span>' + (n === 1 ? "entrada" : "entradas");
   let html = '<button class="btn btn-primario" id="btn-agregar">+ Nueva entrada</button>';
-
-  if (entradasActuales.length === 0) {
+  if (n === 0) {
     html += '<p class="vacio">Todavía no hay nada aquí. ¡Pronto!</p>';
   } else {
-    // El "subtítulo" de la tarjeta (bajo el título) es el PRIMER campo extra
-    // de esta categoría - director para películas, autor para libros, etc.
-    // Se calcula una sola vez acá afuera porque es el mismo para todas las
-    // tarjetas de esta pasada (no cambia de una a otra, solo el valor).
-    const campoSubtitulo = camposExtraDe(categoriaActual)[0];
-    // Misma etiqueta que ya usan la ficha y el formulario ("vi" para
-    // películas, "leí" para libros) - antes acá quedó fija por error.
-    const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
-    html += '<div class="grid-cards">' + entradasActuales.map(function (p, i) {
+    html += barraFiltrosHTML() + '<div id="resultados"></div>';
+  }
+
+  establecerGaleria(html);
+  if (n) {
+    activarBarraFiltros();
+    dibujarTarjetas();
+  }
+  // Si vengo de una ficha (volver, guardar o eliminar), vuelvo a la altura
+  // en la que estaba la galería cuando la abrí, y la "olvido" (así la
+  // próxima vez que se dibuje por otro motivo, no salta a esa altura).
+  if (posicionGaleria !== null) {
+    window.scrollTo(0, posicionGaleria);
+    posicionGaleria = null;
+  }
+  document.getElementById("btn-agregar").addEventListener("click", function () {
+    posicionGaleria = window.scrollY;
+    marcarRuta(categoriaActual + "/nueva", { estado: { pasos: 1 } });
+    mostrarFormulario();
+  });
+}
+
+// ===== BUSCADOR Y FILTROS DE LA GALERÍA =====
+// Una barra arriba de las tarjetas: buscar por texto (título, título en
+// español, autora/director, editorial, estudio... cualquier dato de
+// "Detalles"), y filtrar por género, por estrellas y por el año en que la
+// vi/leí, más un selector de orden. Todo pasa acá mismo, sin volver a
+// preguntarle nada al backend: solo se redibujan las tarjetas
+// (dibujarTarjetas), así el cursor no se pierde mientras escribo.
+// Los filtros se mantienen al entrar a una ficha y volver; se borran al
+// cambiar de categoría (ver abrirCategoria).
+function filtrosVacios() {
+  return { texto: "", genero: "", estrellas: 0, anio: "", orden: "mio" };
+}
+let filtros = filtrosVacios();
+
+function filtrosActivos() {
+  return Boolean(filtros.texto.trim() || filtros.genero || filtros.estrellas || filtros.anio || filtros.orden !== "mio");
+}
+
+// Para comparar sin que importen mayúsculas ni tildes ("Pokémon" = "pokemon").
+function normalizar(s) {
+  return String(s === null || s === undefined ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+// El año de la "fecha en que la vi" (es texto libre, ej: "11 de noviembre,
+// 2026" - busco el primer número de 4 cifras que parezca un año).
+function anioDe(p) {
+  const m = String(p.fechaVista || "").match(/\b(19|20)\d{2}\b/);
+  return m ? m[0] : "";
+}
+
+// Todo el texto en el que busca el buscador, de una entrada.
+function textoBuscable(p) {
+  const partes = [p.titulo, p.tituloEs];
+  Object.keys(p.detalles || {}).forEach(function (clave) {
+    const v = p.detalles[clave];
+    if (typeof v === "string" || typeof v === "number") partes.push(v);
+  });
+  return normalizar(partes.join(" "));
+}
+
+// Las entradas que pasan los filtros, ya ordenadas. Cada una va con su
+// posición "i" dentro de entradasActuales (es la que usa data-index para
+// abrir la ficha, aunque la tarjeta se muestre en otro lugar).
+function entradasFiltradas() {
+  const palabras = normalizar(filtros.texto).split(/\s+/).filter(Boolean);
+  const lista = [];
+  entradasActuales.forEach(function (p, i) {
+    if (palabras.length) {
+      const texto = textoBuscable(p);
+      // Tienen que estar TODAS las palabras (en cualquier orden).
+      if (!palabras.every(function (w) { return texto.indexOf(w) !== -1; })) return;
+    }
+    if (filtros.genero && (p.generos || []).indexOf(filtros.genero) === -1) return;
+    if (filtros.estrellas && !(p.estrellas >= filtros.estrellas)) return;
+    if (filtros.anio && anioDe(p) !== filtros.anio) return;
+    lista.push({ p: p, i: i });
+  });
+  if (filtros.orden === "titulo") {
+    lista.sort(function (a, b) { return a.p.titulo.localeCompare(b.p.titulo, "es", { sensitivity: "base" }); });
+  } else if (filtros.orden === "estrellas") {
+    lista.sort(function (a, b) { return (b.p.estrellas - a.p.estrellas) || (a.i - b.i); });
+  } else if (filtros.orden === "nuevas") {
+    lista.sort(function (a, b) { return b.p.id - a.p.id; });   // el id más alto es la última que agregué
+  }
+  return lista;
+}
+
+function barraFiltrosHTML() {
+  const opcion = function (valor, texto, elegido) {
+    return '<option value="' + escaparHTML(valor) + '"' + (String(elegido) === String(valor) ? " selected" : "") + '>' + escaparHTML(texto) + '</option>';
+  };
+  // Géneros: solo los que tiene alguna entrada de esta categoría.
+  const usados = {};
+  entradasActuales.forEach(function (p) { (p.generos || []).forEach(function (g) { usados[g] = true; }); });
+  const generos = Object.keys(usados).sort(function (a, b) { return a.localeCompare(b, "es", { sensitivity: "base" }); });
+  // Años: los que aparecen en las fechas, del más nuevo al más viejo.
+  const anios = {};
+  entradasActuales.forEach(function (p) { const a = anioDe(p); if (a) anios[a] = true; });
+  const listaAnios = Object.keys(anios).sort().reverse();
+
+  // Una fila del panel: la etiqueta chica arriba y el selector abajo.
+  const fila = function (etiqueta, selectHtml) {
+    return '<label class="filtro-fila"><span>' + etiqueta + '</span>' + selectHtml + '</label>';
+  };
+  // A la vista solo quedan el buscador y el botón "Filtros"; el resto va en
+  // un panel que se abre con ese botón (como el cajón de géneros del formulario).
+  let html = '<div class="filtros" role="search">'
+    + '<label class="filtro-buscar">'
+    +   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>'
+    +   '<input type="search" id="filtro-texto" autocomplete="off" placeholder="Buscar..." aria-label="Buscar" value="' + escaparHTML(filtros.texto) + '">'
+    + '</label>'
+    + '<div class="filtros-menu">'
+    +   '<button type="button" class="filtros-abrir" id="filtros-abrir" aria-expanded="false" aria-controls="filtros-panel">'
+    +     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>'
+    +     'Filtros<span class="filtros-cuantos" id="filtros-cuantos"></span>'
+    +   '</button>'
+    +   '<div class="filtros-panel" id="filtros-panel" hidden>';
+  if (generos.length) {
+    html += fila("Género", '<select id="filtro-genero" class="filtro-select">'
+      + opcion("", "Todos", filtros.genero)
+      + generos.map(function (g) { return opcion(g, g, filtros.genero); }).join("")
+      + '</select>');
+  }
+  html += fila("Estrellas", '<select id="filtro-estrellas" class="filtro-select">'
+    + opcion(0, "Cualquier nota", filtros.estrellas)
+    + [1, 2, 3, 4].map(function (n) { return opcion(n, "★ " + n + " o más", filtros.estrellas); }).join("")
+    + opcion(5, "★ 5", filtros.estrellas)
+    + '</select>');
+  if (listaAnios.length) {
+    html += fila("Año", '<select id="filtro-anio" class="filtro-select">'
+      + opcion("", "Cualquiera", filtros.anio)
+      + listaAnios.map(function (a) { return opcion(a, a, filtros.anio); }).join("")
+      + '</select>');
+  }
+  html += fila("Orden", '<select id="filtro-orden" class="filtro-select">'
+    + opcion("mio", "Mi orden", filtros.orden)
+    + opcion("titulo", "Título (A-Z)", filtros.orden)
+    + opcion("estrellas", "Más estrellas", filtros.orden)
+    + opcion("nuevas", "Últimas agregadas", filtros.orden)
+    + '</select>')
+    +     '<button type="button" class="btn-texto filtro-limpiar" id="filtro-limpiar" hidden>Limpiar filtros</button>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+  return html;
+}
+
+function activarBarraFiltros() {
+  const abrir = document.getElementById("filtros-abrir");
+  const panel = document.getElementById("filtros-panel");
+  abrir.addEventListener("click", function () {
+    panel.hidden = !panel.hidden;
+    abrir.setAttribute("aria-expanded", String(!panel.hidden));
+  });
+  const texto = document.getElementById("filtro-texto");
+  texto.addEventListener("input", function () {
+    filtros.texto = texto.value;
+    dibujarTarjetas();
+  });
+  // Esc borra lo escrito.
+  texto.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && texto.value) {
+      texto.value = "";
+      filtros.texto = "";
+      dibujarTarjetas();
+    }
+  });
+  [["filtro-genero", "genero", String], ["filtro-estrellas", "estrellas", Number],
+   ["filtro-anio", "anio", String], ["filtro-orden", "orden", String]].forEach(function (f) {
+    const el = document.getElementById(f[0]);
+    if (!el) return;   // ese filtro no se dibujó (ej: ninguna entrada tiene año)
+    el.addEventListener("change", function () {
+      filtros[f[1]] = f[2](el.value);
+      dibujarTarjetas();
+    });
+  });
+  document.getElementById("filtro-limpiar").addEventListener("click", function () {
+    filtros = filtrosVacios();
+    ["filtro-texto", "filtro-genero", "filtro-anio"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    document.getElementById("filtro-estrellas").value = "0";
+    document.getElementById("filtro-orden").value = "mio";
+    dibujarTarjetas();
+  });
+}
+
+// El panel de filtros se cierra al tocar fuera de él, o con Esc.
+function cerrarPanelFiltros() {
+  const panel = document.getElementById("filtros-panel");
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  document.getElementById("filtros-abrir").setAttribute("aria-expanded", "false");
+}
+document.addEventListener("mousedown", function (e) {
+  if (!e.target.closest(".filtros-menu")) cerrarPanelFiltros();
+});
+document.addEventListener("touchstart", function (e) {
+  if (!e.target.closest(".filtros-menu")) cerrarPanelFiltros();
+}, { passive: true });
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") cerrarPanelFiltros();
+});
+
+// Dibuja (o redibuja) solo las tarjetas, con los filtros de ahora. Mientras
+// haya algún filtro u otro orden, NO se puede reordenar arrastrando: las
+// posiciones que se ven no son las de "mi orden" real, y se armaría un lío.
+function dibujarTarjetas() {
+  const cont = document.getElementById("resultados");
+  if (!cont) return;
+  desactivarModoMover();
+  const visibles = entradasFiltradas();
+  const hayFiltro = filtrosActivos();
+  const sePuedeMover = !hayFiltro;
+  galeria.classList.toggle("con-filtros", hayFiltro);
+  document.getElementById("filtro-limpiar").hidden = !hayFiltro;
+  // En el botón, cuántos filtros del panel están puestos ("Filtros · 2").
+  const cuantos = [filtros.genero, filtros.estrellas, filtros.anio, filtros.orden !== "mio"].filter(Boolean).length;
+  document.getElementById("filtros-cuantos").textContent = cuantos ? " · " + cuantos : "";
+  document.getElementById("filtros-abrir").classList.toggle("activo", cuantos > 0);
+
+  // El "subtítulo" de la tarjeta (bajo el título) es el PRIMER campo extra
+  // de esta categoría - director para películas, autor para libros, etc.
+  // Se calcula una sola vez acá afuera porque es el mismo para todas las
+  // tarjetas de esta pasada (no cambia de una a otra, solo el valor).
+  const campoSubtitulo = camposExtraDe(categoriaActual)[0];
+  // Misma etiqueta que ya usan la ficha y el formulario ("vi" para
+  // películas, "leí" para libros).
+  const etiquetaFV = etiquetaFechaVistaDe(categoriaActual);
+
+  let html = '';
+  if (hayFiltro) {
+    const n = entradasActuales.length;
+    html += '<p class="filtros-resumen">' + visibles.length + ' de ' + n + (n === 1 ? ' entrada' : ' entradas')
+      + (puedeEditar() ? '<span> · para reordenar arrastrando, limpia los filtros</span>' : '') + '</p>';
+  }
+  if (visibles.length === 0) {
+    html += '<p class="vacio">Nada coincide con la búsqueda.</p>';
+  } else {
+    html += '<div class="grid-cards">' + visibles.map(function (v, k) {
+      const p = v.p, i = v.i;
       // data-index nos permite saber qué película se clickeó (es la posición
       // dentro de entradasActuales, no el id real de la base de datos).
       // Mismo posicionX/posicionY que la ficha (ver estiloPortada).
@@ -938,7 +1173,7 @@ async function mostrarGaleria() {
       // después que la anterior (ver @keyframes aparecer-tarjeta en
       // style.css). Lo tapo en 300ms para que con muchas entradas no se
       // demore una eternidad en terminar de aparecer la última.
-      return '<div class="card" data-index="' + i + '" draggable="true" style="animation-delay:' + Math.min(i * 30, 300) + 'ms">'
+      return '<div class="card" data-index="' + i + '" draggable="' + (sePuedeMover ? "true" : "false") + '" style="animation-delay:' + Math.min(k * 30, 300) + 'ms">'
         // "Afiche": un bloque del color de la categoría con la portada
         // recortada en círculo al centro (ver .card-afiche en style.css).
         // Sin foto, el título va "impreso" en la portada (solo se ve en los
@@ -954,23 +1189,11 @@ async function mostrarGaleria() {
         + '</div></div>';
     }).join("") + '</div>';
   }
+  cont.innerHTML = html;
 
-  establecerGaleria(html);
-  // Si vengo de una ficha (volver, guardar o eliminar), vuelvo a la altura
-  // en la que estaba la galería cuando la abrí, y la "olvido" (así la
-  // próxima vez que se dibuje por otro motivo, no salta a esa altura).
-  if (posicionGaleria !== null) {
-    window.scrollTo(0, posicionGaleria);
-    posicionGaleria = null;
-  }
-  document.getElementById("btn-agregar").addEventListener("click", function () {
-    posicionGaleria = window.scrollY;
-    marcarRuta(categoriaActual + "/nueva", { estado: { pasos: 1 } });
-    mostrarFormulario();
-  });
   // Una portada por tarjeta (las que no tienen foto, activarModoMoverPortada
   // no hace nada con ellas).
-  document.querySelectorAll(".card .portada").forEach(function (el) {
+  cont.querySelectorAll(".card .portada").forEach(function (el) {
     const card = el.closest(".card");
     const p = entradasActuales[parseInt(card.dataset.index)];
     if (p) activarModoMoverPortada(el, p);
@@ -1011,7 +1234,7 @@ function desactivarModoMover() {
   if (portadaEnModoMover) {
     portadaEnModoMover.classList.remove("modo-mover");
     const card = portadaEnModoMover.closest(".card");
-    if (card) card.draggable = true;   // vuelve a poder reordenarse
+    if (card) card.draggable = !filtrosActivos();   // vuelve a poder reordenarse (si no hay filtros)
   }
   portadaEnModoMover = null;
 }
@@ -1874,7 +2097,8 @@ galeria.addEventListener("dragstart", function (e) {
   // deja garantizado sin depender de esa herencia.
   if (e.target.closest(".portada")) { e.preventDefault(); return; }
   if (!puedeEditar()) { e.preventDefault(); return; }   // sin clave no se reordena
-  if (toque) { e.preventDefault(); return; }            // con el dedo lo maneja "REORDENAR CON EL DEDO"
+  if (toque) { e.preventDefault(); return; }
+  if (filtrosActivos()) { e.preventDefault(); return; }  // con filtros, el orden que se ve no es el real            // con el dedo lo maneja "REORDENAR CON EL DEDO"
   const card = e.target.closest(".card");
   if (!card) return;
   indiceArrastrado = parseInt(card.dataset.index);
@@ -1971,7 +2195,7 @@ const ESPERA_TOQUE = 450;      // ms con el dedo quieto para "agarrar" la tarjet
 const MARGEN_TOQUE = 8;        // px que el dedo puede temblar sin que cuente como scroll
 
 galeria.addEventListener("touchstart", function (e) {
-  if (!puedeEditar() || e.touches.length !== 1 || portadaEnModoMover) return;
+  if (!puedeEditar() || e.touches.length !== 1 || portadaEnModoMover || filtrosActivos()) return;
   const card = e.target.closest(".card");
   if (!card || e.target.closest(".portada-mover")) return;
   const t = e.touches[0];
