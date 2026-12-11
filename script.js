@@ -167,11 +167,11 @@ function etiquetaFechaVistaDe(categoria) {
 }
 
 // ===== FECHAS: cuándo la vi / leí / jugué =====
-// - Películas (se ven en un día): UNA fecha exacta, "vista" (día, mes y
-//   año - el calendario no deja elegir menos).
+// - Películas (se ven en un día): UNA fecha, "vista".
 // - El resto (series, anime, libros, mangas, juegos - duran semanas o
-//   meses): "inicio" (empecé) y "fin" (terminé), con mes y año (el mes
-//   también es opcional). Con "inicio" pero sin "fin" = EN CURSO.
+//   meses): "inicio" (empecé) y "fin" (terminé). Con "inicio" pero sin
+//   "fin" = EN CURSO.
+// En todas se elige mes y año, y el día es opcional (ver el calendario).
 // Se guardan dentro de "detalles" como texto "2026", "2026-03" o
 // "2026-03-14" (así se ordenan solas y no hubo que tocar el backend).
 // Antes la fecha era un texto libre (fecha_vista, ej: "11 de noviembre,
@@ -204,14 +204,19 @@ function partesFecha(valor) {
   if (!m) return { anio: "", mes: null, dia: null };
   return { anio: m[1], mes: m[2] ? Number(m[2]) : null, dia: m[3] ? Number(m[3]) : null };
 }
-// Para leer: "14 de marzo, 2026", "marzo 2026" o "2026" (corta: "mar 2026").
+// Para leer: "14 de marzo, 2026", "marzo 2026" o "2026" (corta: "14 mar
+// 2026" / "mar 2026").
 function fechaLegible(valor, corta) {
   const f = partesFecha(valor);
   if (!f.anio) return "";
   if (!f.mes) return f.anio;
-  const mes = (corta ? MESES_CORTOS : MESES_LARGOS)[f.mes - 1];
-  if (f.dia && !corta) return f.dia + " de " + mes + ", " + f.anio;
-  return mes + " " + f.anio;
+  if (corta) return (f.dia ? f.dia + " " : "") + MESES_CORTOS[f.mes - 1] + " " + f.anio;
+  if (f.dia) return f.dia + " de " + MESES_LARGOS[f.mes - 1] + ", " + f.anio;
+  return MESES_LARGOS[f.mes - 1] + " " + f.anio;
+}
+// Día y mes sin el año ("3 de marzo" / "marzo"), para los rangos dentro de un mismo año.
+function diaYMes(f) {
+  return (f.dia ? f.dia + " de " : "") + MESES_LARGOS[f.mes - 1];
 }
 
 // El texto libre de antes -> fecha nueva ("" si no se entiende).
@@ -252,16 +257,24 @@ function estaEnCurso(p, cat) {
   const f = fechasDe(p, cat);
   return Boolean(f.inicio && !f.fin);
 }
-// Para mostrar: "14 de marzo, 2026", "marzo – junio 2026", "dic 2025 –
-// feb 2026", "Leyendo desde marzo 2026"...
+// Para mostrar: "14 de marzo, 2026", "marzo – junio 2026", "3 – 20 de
+// marzo, 2026", "3 de marzo – 20 de junio, 2026", "dic 2025 – feb 2026",
+// "Leyendo desde marzo 2026"...
 function textoFechas(p, cat) {
   const f = fechasDe(p, cat);
   if (f.vista) return fechaLegible(f.vista);
   if (f.legado) return f.legado;
   if (f.inicio && f.fin) {
     const a = partesFecha(f.inicio), b = partesFecha(f.fin);
-    if (f.inicio === f.fin || (a.anio === b.anio && a.mes === b.mes)) return fechaLegible(f.fin);
-    if (a.anio === b.anio && a.mes && b.mes) return MESES_LARGOS[a.mes - 1] + " – " + MESES_LARGOS[b.mes - 1] + " " + b.anio;
+    if (f.inicio === f.fin) return fechaLegible(f.fin);
+    if (a.anio === b.anio && a.mes && b.mes) {
+      if (a.mes === b.mes) {
+        // Mismo mes: "3 – 20 de marzo, 2026" (o "marzo 2026" si falta algún día).
+        if (a.dia && b.dia) return a.dia + " – " + b.dia + " de " + MESES_LARGOS[b.mes - 1] + ", " + b.anio;
+        return fechaLegible(armarFecha(b.anio, b.mes, null));
+      }
+      return diaYMes(a) + " – " + diaYMes(b) + (b.dia ? ", " : " ") + b.anio;
+    }
     return fechaLegible(f.inicio, true) + " – " + fechaLegible(f.fin, true);
   }
   if (f.inicio) return (verboEnCurso[cat] || "En curso") + " desde " + fechaLegible(f.inicio);
@@ -277,17 +290,14 @@ function campoFechaHTML(id, valor, conDia) {
   return '<div class="f-fecha-campo">'
     + '<input type="hidden" id="' + id + '" value="' + escaparHTML(valor || "") + '">'
     + '<button type="button" class="f-fecha-boton" data-campo="' + id + '"' + (conDia ? ' data-con-dia="1"' : '') + ' aria-haspopup="dialog">'
-    +   textoBotonFecha(valor, conDia)
+    +   textoBotonFecha(valor)
     + '</button>'
     + '</div>';
 }
-// En películas (conDia), si la fecha vieja no traía el día, lo aviso.
-function textoBotonFecha(valor, conDia) {
+function textoBotonFecha(valor) {
   const icono = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
   if (!valor) return icono + '<span class="f-fecha-vacia">Elegir fecha</span>';
-  const faltaDia = conDia && !partesFecha(valor).dia;
-  return icono + '<span>' + escaparHTML(fechaLegible(valor)) + '</span>'
-    + (faltaDia ? '<span class="f-fecha-falta">falta el día</span>' : '');
+  return icono + '<span>' + escaparHTML(fechaLegible(valor)) + '</span>';
 }
 // Lee el valor elegido -> { valor: "2026-03" } ("" si no eligió nada).
 function leerCampoFecha(id) {
@@ -297,10 +307,10 @@ function leerCampoFecha(id) {
 
 // ===== CALENDARIO PARA ELEGIR FECHA =====
 // Un panelcito flotante: arriba el año con flechas ‹ ›, y los 12 meses
-// como pastillas. En películas (con día), al elegir el mes aparecen los
-// días de ese mes. Abajo: "Solo el año", "Sin día" (películas) y
-// "Borrar". Flota sobre la página (position: fixed, pegado a su botón)
-// porque la columna de color del formulario recorta lo que se sale.
+// como pastillas; al elegir el mes aparecen los días de ese mes (el día es
+// opcional: "Sin día" se queda solo con el mes). Abajo, "Borrar". Flota
+// sobre la página (position: fixed, pegado a su botón) porque la columna
+// de color del formulario recorta lo que se sale.
 let calendario = null;   // { boton, input, conDia, anio, mes, vista: "meses" | "dias", pop }
 
 function abrirCalendario(boton) {
@@ -365,8 +375,7 @@ function dibujarCalendario() {
         const esHoy = hoy.getFullYear() === c.anio && hoy.getMonth() === i;
         return '<button type="button" class="cal-celda' + (esElegido ? ' elegida' : '') + (esHoy ? ' hoy' : '') + '" data-accion="mes" data-mes="' + (i + 1) + '" aria-label="' + MESES_LARGOS[i] + ' ' + c.anio + '">' + m + '</button>';
       }).join("") + '</div>'
-      // En películas no hay "Solo el año": la fecha tiene que ser exacta.
-      + pieCalendario(c.conDia ? '' : '<button type="button" class="cal-texto" data-accion="solo-anio">Solo el año ' + c.anio + '</button>');
+      + pieCalendario('');
   } else {
     // Días del mes, con la semana empezando el lunes.
     const primero = (new Date(c.anio, c.mes - 1, 1).getDay() + 6) % 7;
@@ -384,7 +393,8 @@ function dibujarCalendario() {
       + '<button type="button" class="cal-flecha" data-accion="mes-siguiente" aria-label="Mes siguiente">›</button>'
       + '</div>'
       + '<div class="cal-dias">' + dias + '</div>'
-      + pieCalendario('');
+      // El día es opcional: "Sin día" se queda solo con el mes.
+      + pieCalendario('<button type="button" class="cal-texto" data-accion="sin-dia">Sin día (solo ' + MESES_LARGOS[c.mes - 1] + ')</button>');
   }
   c.pop.innerHTML = html;
   ubicarCalendario();
@@ -401,7 +411,7 @@ function pieCalendario(extra) {
 function elegirFecha(valor) {
   const c = calendario;
   c.input.value = valor;
-  c.boton.innerHTML = textoBotonFecha(valor, c.conDia);
+  c.boton.innerHTML = textoBotonFecha(valor);
   cerrarCalendario();
   c.boton.focus();
 }
@@ -424,7 +434,7 @@ function clicEnCalendario(e) {
       if (c.conDia) { c.vista = "dias"; break; }
       elegirFecha(armarFecha(c.anio, c.mes, null)); return;
     case "dia": elegirFecha(armarFecha(c.anio, c.mes, Number(b.dataset.dia))); return;
-    case "solo-anio": elegirFecha(armarFecha(c.anio, null, null)); return;
+    case "sin-dia": elegirFecha(armarFecha(c.anio, c.mes, null)); return;
     case "borrar": elegirFecha(""); return;
   }
   dibujarCalendario();
@@ -2150,8 +2160,8 @@ function mostrarFormulario(indice) {
   const fechasEditando = editando ? fechasDe(editando, categoriaActual) : {};
   let campoFechaVista = esDeUnDia(categoriaActual)
     ? '<div class="af-fecha f-fecha"><span>' + etiquetaFV + '</span>' + campoFechaHTML("f-vista", fechasEditando.vista, true) + '</div>'
-    : '<div class="af-fecha f-fecha"><span>Empecé</span>' + campoFechaHTML("f-inicio", fechasEditando.inicio, false) + '</div>'
-      + '<div class="af-fecha f-fecha"><span>Terminé</span>' + campoFechaHTML("f-fin", fechasEditando.fin, false)
+    : '<div class="af-fecha f-fecha"><span>Empecé</span>' + campoFechaHTML("f-inicio", fechasEditando.inicio, true) + '</div>'
+      + '<div class="af-fecha f-fecha"><span>Terminé</span>' + campoFechaHTML("f-fin", fechasEditando.fin, true)
       + '<small class="f-fecha-ayuda">Sin fecha de término queda «en curso».</small></div>';
   if (fechasEditando.legado) {
     campoFechaVista += '<p class="f-fecha-legado">Antes decía «' + escaparHTML(fechasEditando.legado)
